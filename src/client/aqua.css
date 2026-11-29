@@ -396,8 +396,18 @@
   height: 100%;
 }
 
-/* Backdrop source: hide whichever board is not the active one. */
-[data-dsh-aqua] [data-dsh-aqua-ambient][data-background='wallpaper'] [data-dsh-aqua-fluid-canvas] {
+/* Backdrop source: exactly one board renders. `data-background` carries the
+   ACTIVE PAGE (fluid / image / video), so match it as an allow-list — the old
+   `'wallpaper'` sentinel no longer exists and would leave the fluid board
+   painting underneath every picture. */
+[data-dsh-aqua] [data-dsh-aqua-ambient]:not([data-background='fluid']) > [data-dsh-aqua-fluid-canvas] {
+  display: none;
+}
+
+/* The fluid board's decorations (fish, bubbles, plankton, mesh, whale) are part
+   of that board: they must not swim over a picture or a film. The canvas keeps
+   its own rule above so the two can be reasoned about separately. */
+[data-dsh-aqua] [data-dsh-aqua-ambient]:not([data-background='fluid']) > :not([data-dsh-aqua-fluid-canvas]) {
   display: none;
 }
 
@@ -990,11 +1000,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
 /* Composer placeholder: neutral, scheme-adaptive — no blue hint. */
 [data-dsh-float] [data-composer-card] textarea::placeholder {
-  color: rgb(55 64 84 / 0.5);
+  color: rgb(58 60 63 / 0.5);
 }
 
 [data-dsh-float] body[data-ds-dark-theme] [data-composer-card] textarea::placeholder {
-  color: rgb(205 216 234 / 0.52);
+  color: rgb(208 210 213 / 0.52);
 }
 
 /* ---------- Cursor spotlight glow: the official feature-card glow on the

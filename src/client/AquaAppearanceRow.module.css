@@ -10,6 +10,7 @@
   gap: 14px;
   padding: 8px 0 16px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: transparent !important;
 }
 
 /* One titled sub-group: title over its control stack. */
@@ -17,6 +18,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* 宿主会给块级容器（<section>、类名含 group 的壳）刷 surface 底色。
+     背景页只剩一个分组时 `auto-fit` 会把它拉满整行，那块底色就成了一整片
+     白板，把流体/壁纸全挡住。面板自己没有实心底，一律压成透明。 */
+  background: transparent !important;
 }
 
 .subTitle {
@@ -31,6 +36,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  background: transparent !important;
 }
 
 /* One control plus the note that belongs to it. Tighter than the stack gap, so
@@ -105,31 +111,61 @@
   margin-top: 8px;
 }
 
-/* Boolean toggle pill (particle whale), same language as the master switch. */
+/* Boolean toggle pill (particle whale / master switch). Same glass language as
+   the 浅色/深色/跟随系统 chips: transparent face, rim instead of border, and a
+   specular face + 700 weight + jelly pop when on — never an accent plate. */
 .toggle,
 .toggleOn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px 0 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  background: transparent;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(30% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-primary);
+  color: #10161f;
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.16s var(--ds-ease-in-out),
+              color 0.16s var(--ds-ease-in-out);
 }
 
 .toggle:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
 }
 
 .toggleOn {
-  border-color: transparent;
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+  color: #0b1220;
+  font-weight: 700;
+  background: linear-gradient(180deg, rgb(255 255 255 / 64%), rgb(255 255 255 / 20%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    inset 0 -1px 0 rgb(19 45 83 / 12%),
+    0 2px 10px -2px rgb(19 45 83 / 20%);
+  transform: scale(1.012);
+  animation: dsh-aqua-jelly 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+body[data-ds-dark-theme] .toggle,
+body[data-ds-dark-theme] .toggleOn {
+  background: color-mix(in srgb, #cfe0f5 calc(12% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
+}
+
+/* 深色选中：更亮的镜面，但仍在白系里，不发蓝 */
+body[data-ds-dark-theme] .toggleOn {
+  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 6%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(0 0 0 / 26%),
+    0 2px 12px -2px rgb(0 0 0 / 40%);
+  color: #fff;
 }
 
 .check {
@@ -158,17 +194,142 @@
 /* Track + its optional scale: the wrapper owns the remaining width so the
    labels can be positioned against the SAME box the thumb travels in. */
 .sliderWrap {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
+/* Slider: a glowing aurora fill instead of the native accent-colour bar.
+   Chromium renders range inputs through ::-webkit-slider-*, so the track and
+   the thumb are styled separately. `--knob-pct` (written by <Knob>) sizes the
+   filled segment; `--knob-ratio` (0..1) places the end spark. */
 .slider {
+  /* 恢复收缩能力：range 有约 129px 的固有宽度，没有它会把整行顶出面板 */
+  min-width: 0;
+
+  --knob-fill-a: #43d7e8;
+  --knob-fill-b: #8b8bf5;
+  --knob-glow: rgb(111 180 245 / 34%);
+
   width: 100%;
   min-width: 0;
+  height: 22px;
   margin: 0;
-  accent-color: var(--dsw-alias-state-business-primary);
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  /* 两层：已完成段（尺寸由 --knob-pct 控制）/ 底槽 */
+  background:
+    linear-gradient(90deg, var(--knob-fill-a), var(--knob-fill-b)) 0 0 / var(--knob-pct, 0%) 100% no-repeat,
+    rgb(11 18 32 / 10%);
+  box-shadow:
+    inset 0 1px 2px rgb(19 45 83 / 16%),
+    0 0 10px var(--knob-glow);
+  transition: background-size 0.12s var(--ds-ease-in-out);
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff, #e6eef9 62%, #cfe0f5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 75%),
+    0 1px 4px rgb(19 45 83 / 32%);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.14s var(--ds-ease-in-out);
+}
+
+.slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 85%),
+    0 1px 5px rgb(19 45 83 / 36%),
+    0 0 0 5px rgb(139 139 245 / 16%);
+}
+
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 90%),
+    0 2px 7px rgb(19 45 83 / 40%),
+    0 0 0 7px rgb(139 139 245 / 22%);
+}
+
+/* 键盘聚焦时给滑块一圈可见的环，不靠填充色变化提示 */
+.slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid rgb(139 139 245 / 60%);
+  outline-offset: 3px;
+}
+
+.slider:focus {
+  outline: none;
+}
+
+/* 已完成段末端的小光点：thumb 会盖住它的大半，露出的是一圈辉光 */
+.sliderGlow {
+  position: absolute;
+  /* 轨道中心：input 高 22px，track 6px 居中 → 11px */
+  top: 11px;
+  /* thumb 中心 8px + 可移动距离；再左移 14px 落在已完成段内侧 */
+  left: max(5px, calc(8px + (100% - 16px) * var(--knob-ratio, 0) - 14px));
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgb(200 200 255 / 92%) 42%, transparent 72%);
+  box-shadow: 0 0 10px rgb(139 139 245 / 70%);
+  pointer-events: none;
+  /* 进度为 0 时光点无处可落（会被夹在起点、压在滑块里），按比例淡出 */
+  opacity: min(1, calc(var(--knob-ratio, 0) * 20));
+  transition: left 0.12s var(--ds-ease-in-out), opacity 0.12s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .slider {
+  --knob-fill-a: #38d6e8;
+  --knob-fill-b: #9aa0ff;
+  --knob-glow: rgb(120 190 255 / 55%);
+}
+
+body[data-ds-dark-theme] .slider::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(90deg, var(--knob-fill-a), var(--knob-fill-b)) 0 0 / var(--knob-pct, 0%) 100% no-repeat,
+    rgb(255 255 255 / 12%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 40%),
+    0 0 14px var(--knob-glow);
+}
+
+body[data-ds-dark-theme] .slider::-webkit-slider-thumb {
+  background: radial-gradient(circle at 34% 28%, #ffffff, #cfdcee 62%, #aebfd6);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 88%),
+    0 1px 5px rgb(0 0 0 / 55%);
+}
+
+/* 动效敏感的用户只保留颜色，不做缩放/位移 */
+@media (prefers-reduced-motion: reduce) {
+  .slider::-webkit-slider-thumb,
+  .sliderGlow,
+  .slider::-webkit-slider-runnable-track {
+    transition: none;
+  }
+
+  .slider:hover::-webkit-slider-thumb,
+  .slider:active::-webkit-slider-thumb {
+    transform: none;
+  }
 }
 
 /* Scale under the track. The 8px inset mirrors the thumb radius, so a label
@@ -202,14 +363,27 @@
 .number {
   width: 56px;
   height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-primary);
+  color: #10161f;
   text-align: right;
+  transition: box-shadow 0.16s var(--ds-ease-in-out);
+}
+
+.number:focus {
+  outline: none;
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 0 0 2px rgb(139 139 245 / 45%);
+}
+
+body[data-ds-dark-theme] .number {
+  background: color-mix(in srgb, #cfe0f5 calc(11% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
 }
 
 .number::-webkit-outer-spin-button,
@@ -252,9 +426,143 @@
   border-left: 1px solid var(--dsw-alias-border-l2);
 }
 
+/* Selected cell: same voice as the group cards below — accent-tinted plate,
+   white label, inner rim and a soft lift — instead of the flat tertiary fill,
+   which read as a solid sticker sitting on the glass panel. */
 .segActive {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f7cf7) 66%, #0B1220);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%), 0 2px 8px rgb(0 0 0 / 20%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+}
+
+body[data-ds-dark-theme] .segActive {
+  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #6f9bff) 60%, #05080E);
+}
+
+/* ------------------------------------------------- 外观：左对齐玻璃胶囊 */
+/* The Appearance switch now stands on its own row, left-aligned and without a
+   caption — the three labels name themselves. `container-type` still drives the
+   glyph fallback when the panel gets too narrow for words. */
+.appearanceHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  container-type: inline-size;
+}
+
+/* Standalone glass pills. The selection is expressed by the jelly pop, a
+   heavier weight and a specular fill — never by an accent plate: the card tab
+   bar directly below already owns the accent colour, and two accent blocks in
+   one screen read as competing. */
+.segChips {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+  gap: 4px;
+}
+
+.segChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(30% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  color: #10161f;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.16s var(--ds-ease-in-out),
+              color 0.16s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .segChip {
+  background: color-mix(in srgb, #cfe0f5 calc(12% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
+}
+
+.segChip:hover {
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
+}
+
+/* Selected: brighter specular face, 700 weight, and the same squash-overshoot
+   the sidebar uses on its selected row. */
+/* Redeclared HERE on purpose: CSS Modules rewrites `animation-name` to a hashed
+   local name, while aqua.css only ships the global `@keyframes dsh-aqua-jelly`.
+   The reference then pointed at a definition that did not exist, so the bounce
+   never ran anywhere (sidebar included) — only the resting `scale()` showed.
+   Declaring it in this module puts both sides on the same hashed name. */
+@keyframes dsh-aqua-jelly {
+  0% { transform: scale(0.955); }
+  42% { transform: scale(1.032); }
+  68% { transform: scale(0.994); }
+  86% { transform: scale(1.018); }
+  100% { transform: scale(1.012); }
+}
+
+.segChipActive {
+  color: #0b1220;
+  font-weight: 700;
+  background: linear-gradient(180deg, rgb(255 255 255 / 64%), rgb(255 255 255 / 20%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    inset 0 -1px 0 rgb(19 45 83 / 12%),
+    0 2px 10px -2px rgb(19 45 83 / 20%);
+  transform: scale(1.012);
+  animation: dsh-aqua-jelly 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+body[data-ds-dark-theme] .segChipActive {
+  color: #fff;
+  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 6%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(0 0 0 / 26%),
+    0 2px 12px -2px rgb(0 0 0 / 40%);
+}
+
+/* Motion-sensitive users keep the weight and the brightness, not the bounce. */
+@media (prefers-reduced-motion: reduce) {
+  .segChipActive {
+    animation: none;
+  }
+}
+
+.segIcon {
+  display: none;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.segLabel {
+  display: inline;
+}
+
+/* The three labels occupy 164px; once the row drops to ~204px they fill it edge
+   to edge and read as a cramped bar, so swap to glyphs there. (The old 252px
+   threshold covered a caption that no longer shares the row.) */
+@container (max-width: 204px) {
+  .segLabel {
+    display: none;
+  }
+
+  .segIcon {
+    display: inline;
+  }
+
+  .segChip {
+    padding: 0 8px;
+  }
 }
 
 /* Wallpaper picker: hidden file input + a ghost button. */
@@ -266,39 +574,6 @@
 
 .fileInput {
   display: none;
-}
-
-.pickButton {
-  height: 26px;
-  padding: 0 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: transparent;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-primary);
-  cursor: pointer;
-}
-
-.pickButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-/* Delete-wallpaper ghost button: error-tinted, next to the picker. */
-.deleteButton {
-  height: 26px;
-  padding: 0 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: transparent;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-error);
-  cursor: pointer;
-}
-
-.deleteButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 /* Font family input with dropdown presets. */
@@ -461,7 +736,9 @@ body[data-ds-dark-theme] .fontFamilyPresets {
   min-width: 0;
 }
 
-/* Small "back to default" affordance, one per font setting. */
+/* Small "back to default" affordance, one per font setting. Same glass face as
+   the Appearance pills — rim instead of a border, so it belongs to the panel
+   instead of looking like native chrome. */
 .resetBtn {
   flex: none;
   display: inline-flex;
@@ -470,19 +747,29 @@ body[data-ds-dark-theme] .fontFamilyPresets {
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  /* Secondary, not tertiary: on a translucent plate the faintest tier of label
+     ink fell to near-invisible in dark mode (the ↺ glyph all but vanished). */
+  color: var(--dsw-alias-label-secondary);
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
-  transition: color 0.16s var(--ds-ease-in-out), border-color 0.16s var(--ds-ease-in-out);
+  transition: color 0.16s var(--ds-ease-in-out), box-shadow 0.16s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .resetBtn {
+  background: color-mix(in srgb, #cfe0f5 calc(11% * var(--dsh-aqua-frost, 1)), transparent);
+  /* 宿主的 label-secondary 在深色下偏冷蓝，压在玻璃上像链接色；按钮一律用白 */
+  color: #fff;
 }
 
 .resetBtn:hover {
   color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l3);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
 }
 
 /* Palette swatches: two-tone dot per preset, name beside it. */
@@ -531,18 +818,26 @@ body[data-ds-dark-theme] .fontFamilyPresets {
   flex: none;
   height: 26px;
   padding: 0 10px;
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 24px;
   cursor: pointer;
+  transition: color 0.16s var(--ds-ease-in-out), box-shadow 0.16s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .importBtn {
+  background: color-mix(in srgb, #cfe0f5 calc(11% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
 }
 
 .importBtn:hover {
   color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l3);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
 }
 
 .fontList {
@@ -1103,6 +1398,7 @@ body[data-ds-dark-theme] .paletteTip {
 
 /* Panel notes follow the explanatory-text knobs too. */
 .knobHint,
+.wallpaperBarHint,
 .groupSummary,
 .miniTitle,
 .paletteName,
@@ -1160,11 +1456,8 @@ body[data-ds-dark-theme] .paletteTip {
 
 .groupHead,
 .previewBubble,
-.fontPickerTrigger,
 .fontPickerList,
-.weightSelect,
-.importBtn,
-.fontRestoreAll {
+.weightSelect {
   background-color: var(--dsh-aqua-glass-menu-light, rgb(255 255 255 / 42%));
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.05);
   /* Standard `backdrop-filter` only: with the prefixed alias beside it the
@@ -1174,11 +1467,8 @@ body[data-ds-dark-theme] .paletteTip {
 
 body[data-ds-dark-theme] .groupHead,
 body[data-ds-dark-theme] .previewBubble,
-body[data-ds-dark-theme] .fontPickerTrigger,
 body[data-ds-dark-theme] .fontPickerList,
-body[data-ds-dark-theme] .weightSelect,
-body[data-ds-dark-theme] .importBtn,
-body[data-ds-dark-theme] .fontRestoreAll {
+body[data-ds-dark-theme] .weightSelect {
   background-color: var(--dsh-aqua-glass-menu-dark, rgb(18 26 38 / 46%));
 }
 
@@ -1211,13 +1501,25 @@ body[data-ds-dark-theme] .fontRestoreAll {
   max-width: min(100%, 320px);
 }
 
-/* Pickers sit IN the glass instead of cutting opaque holes in it. */
+/* Small actions sit IN the glass instead of cutting opaque holes in it: same rim
+   face as the Appearance pills, no hairline border. `weightSelect` is
+   deliberately absent — it is a form field with a native dropdown, not a
+   button. */
 .fontPickerTrigger,
-.weightSelect,
-.importBtn,
-.fontRestoreAll {
-  border: 1px solid var(--dsw-alias-border-l2);
+.fontRestoreAll,
+.fontDelete {
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
   color: var(--dsw-alias-label-primary);
+}
+
+body[data-ds-dark-theme] .fontPickerTrigger,
+body[data-ds-dark-theme] .fontRestoreAll,
+body[data-ds-dark-theme] .fontDelete {
+  background: color-mix(in srgb, #cfe0f5 calc(11% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
 }
 
 .fontPickerList {
@@ -1250,15 +1552,42 @@ body[data-ds-dark-theme] .fontRestoreAll {
   grid-column: 1 / -1;
 }
 
-/* ---------- Card-style tab bar ----------
-   Each group is a small glass card; the active one gets an accent ring and a
-   brighter fill, so the current page is obvious at a glance. The bar scrolls
-   horizontally instead of wrapping, which keeps the page height stable. ---------- */
+/* ---------- Glass tab strip ----------
+   Each page tab is the SAME pill as the Appearance switch — translucent glass,
+   rim instead of a border, jelly pop on selection. The one difference: they
+   butt together (no gap), so the row reads as a single segmented strip instead
+   of a scatter of buttons. The bar scrolls horizontally instead of wrapping,
+   which keeps the page height stable. ---------- */
+/* ---------- Second-level strip (背景: 流体 / 图片 / 视频) ----------
+   和主标签条是同一套胶囊：两端圆角、中间平接、选中凸起。它不独立成页，
+   只吸附在主条下面，所以容器只做 flex，不带 tabBar 的上下内边距。 */
+.tabBarInline {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  /* 主标签条左右各有 2px 内边距，子条跟着留，两行首尾才对得齐 */
+  padding: 0 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tabBarInline::-webkit-scrollbar {
+  height: 4px;
+}
+
+/* 4px 贴住主标签条；-4px 再把下方设置项整体上提，避免吸附后多出空行 */
+.subTabRow {
+  margin-top: 0;
+  margin-bottom: -4px;
+}
+
 .tabBar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 0 6px;
+  gap: 0;
+  /* Vertical room for the jelly's overshoot; the 2px sides stop the first and
+     last pill's scale() from being clipped by the scroll container. */
+  padding: 3px 2px 6px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -1269,50 +1598,84 @@ body[data-ds-dark-theme] .fontRestoreAll {
 
 .tabCard {
   flex: none;
-  padding: 6px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
-  background-color: var(--dsh-aqua-glass-menu-light, rgb(255 255 255 / 42%));
-  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.05);
-  color: var(--dsw-alias-label-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  /* Butt-jointed: only the strip's outer ends are rounded. Rounding every cell
+     would leave a double-arc notch at each seam — it read as six little cubes
+     in a row rather than one strip. */
+  border-radius: 0;
+  /* Swallow the neighbour's duplicated 1px rim so a seam shows ONE highlight
+     line instead of two. */
+  margin-left: -1px;
+  background: color-mix(in srgb, #fff calc(30% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  color: #10161f;
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.16s var(--ds-ease-in-out),
-              border-color 0.16s var(--ds-ease-in-out),
-              box-shadow 0.16s var(--ds-ease-in-out);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.16s var(--ds-ease-in-out),
+              color 0.16s var(--ds-ease-in-out);
 }
 
-.tabCard:hover {
-  color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l3);
+.tabCard:first-child {
+  border-radius: 9px 0 0 9px;
+  margin-left: 0;
 }
 
-/* Selected: accent ring + accent text + a touch more lift. */
-/* The accent can be a LIGHT colour (dark schemes use bright accents), and white
-   text on it was unreadable. Mixing the accent with a near-black keeps the fill
-   recognisably accent-coloured while guaranteeing contrast against white. */
-.tabCardActive,
-.tabCardActive:hover {
-  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 68%, #0B1220);
-  color: #fff;
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 68%, #0B1220);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 3px 12px rgb(0 0 0 / 22%);
-  font-weight: 600;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 28%);
+.tabCard:last-child {
+  border-radius: 0 9px 9px 0;
+}
+
+/* A single tab keeps the full pill shape. */
+.tabCard:only-child {
+  border-radius: 9px;
 }
 
 body[data-ds-dark-theme] .tabCard {
-  background-color: var(--dsh-aqua-glass-menu-dark, rgb(18 26 38 / 46%));
+  background: color-mix(in srgb, #cfe0f5 calc(12% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
 }
 
-/* Must come AFTER the dark-idle rule: same specificity, later wins. */
+.tabCard:hover {
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
+}
+
+/* Selected: the Appearance chips' jelly pop — specular face and 700 weight
+   instead of an accent plate, so the two controls finally speak one language. */
+.tabCardActive,
+.tabCardActive:hover {
+  color: #0b1220;
+  font-weight: 700;
+  background: linear-gradient(180deg, rgb(255 255 255 / 64%), rgb(255 255 255 / 20%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    inset 0 -1px 0 rgb(19 45 83 / 12%),
+    0 2px 10px -2px rgb(19 45 83 / 20%);
+  transform: scale(1.012);
+  animation: dsh-aqua-jelly 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
 body[data-ds-dark-theme] .tabCardActive,
 body[data-ds-dark-theme] .tabCardActive:hover {
-  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, #05080E);
   color: #fff;
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, #05080E);
+  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 6%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(0 0 0 / 26%),
+    0 2px 12px -2px rgb(0 0 0 / 40%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabCardActive {
+    animation: none;
+  }
 }
 
 /* Weight pickers read as glass, not as native chrome: kill the platform
@@ -1340,21 +1703,279 @@ body[data-ds-dark-theme] .weightSelect {
   color: var(--dsw-alias-label-primary);
 }
 
-/* Plain text button (the region group's 一键还原). */
+/* Plain text button (the region group's 一键还原). Glass face, same as the
+   Appearance pills, so every clickable in the panel reads as one family. */
 .textBtn {
   flex: none;
   padding: 4px 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
   cursor: pointer;
-  transition: color 0.16s var(--ds-ease-in-out), border-color 0.16s var(--ds-ease-in-out);
+  transition: color 0.16s var(--ds-ease-in-out), box-shadow 0.16s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .textBtn {
+  background: color-mix(in srgb, #cfe0f5 calc(11% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
+}
+
+/* 深色下这些按钮的常态已压成纯白，hover 也得跟着白；
+   宿主的 label-primary 在深色主题里其实还带一点冷蓝。 */
+body[data-ds-dark-theme] .resetBtn:hover,
+body[data-ds-dark-theme] .importBtn:hover,
+body[data-ds-dark-theme] .textBtn:hover,
+body[data-ds-dark-theme] .fontPickerTrigger:hover,
+body[data-ds-dark-theme] .fontRestoreAll:hover,
+body[data-ds-dark-theme] .fontDelete:hover,
+body[data-ds-dark-theme] .wallpaperTool:not([data-danger]):hover:not(:disabled) {
+  color: #fff;
 }
 
 .textBtn:hover {
   color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l3);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
+}
+
+/* ---------------------------------------------------------------- 壁纸列表 */
+/* 玻璃规范：没有 border，边缘一律走 --dsh-aqua-rim（1px 亮边 + 折射）；底色是
+   半透明色混过 frost 变量，所以跟随磨砂度与明暗，不会出现一块实色。 */
+
+.wallpaperSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 供窄面板降列用：容器宽度而不是视口宽度决定 3 列还是 2 列 */
+  container-type: inline-size;
+}
+
+.wallpaperBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wallpaperBar .rowLabel {
+  width: auto;
+  margin-right: auto;
+  flex: none;
+}
+
+/* 备注挪到标题右侧后，由它接管「把按钮推到最右」的活儿 */
+.wallpaperBar:has(.wallpaperBarHint) .rowLabel {
+  margin-right: 0;
+}
+
+/* 备注文字：字体与 .knobHint 完全一致（那组 font-family / weight / opacity
+   规则里也列了这个类），这里只负责位置与溢出，不加任何字号/颜色改动。 */
+.wallpaperBarHint {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.wallpaperTool {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  cursor: pointer;
+  transition: background 0.16s var(--ds-ease-in-out), color 0.16s var(--ds-ease-in-out);
+}
+
+.wallpaperTool:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, #fff calc(42% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+/* 删除按钮：常态红，进入选择态未勾选时置灰 */
+.wallpaperTool[data-danger],
+.wallpaperTool[data-danger]:hover:not(:disabled) {
+  color: var(--dsw-alias-state-error-primary, #d9534f);
+}
+
+.wallpaperTool[data-off],
+.wallpaperTool:disabled {
+  color: var(--dsw-alias-label-tertiary);
+  opacity: 0.55;
+  cursor: default;
+}
+
+body[data-ds-dark-theme] .wallpaperTool {
+  background: color-mix(in srgb, #2a2e38 calc(38% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+/* 删除按钮走 error 红，不能被上面的白色规则压掉 */
+body[data-ds-dark-theme] .wallpaperTool:not([data-danger]) {
+  color: #fff;
+}
+
+body[data-ds-dark-theme] .wallpaperTool:hover:not(:disabled) {
+  background: color-mix(in srgb, #363a46 calc(52% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+.wallpaperGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* 三列每格至少 88px：容器窄于这个数就降成两列 */
+@container (max-width: 276px) {
+  .wallpaperGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wallpaperCard {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  background: color-mix(in srgb, #fff calc(18% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  transition: transform 0.16s var(--ds-ease-in-out), box-shadow 0.16s var(--ds-ease-in-out);
+}
+
+.wallpaperCard img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wallpaperCard:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 6px 18px -8px rgb(19 45 83 / 45%);
+}
+
+/* 选中：两环都用 box-shadow，不引入实线边框 */
+.wallpaperCard[data-active] {
+  /* 细环 + 外晕，不画实线：2px 实底在玻璃上像贴了一条胶带 */
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary, #4f7cf7) 58%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--dsw-alias-state-business-primary, #4f7cf7) 18%, transparent);
+}
+
+body[data-ds-dark-theme] .wallpaperCard {
+  background: color-mix(in srgb, #22262f calc(42% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+/* 预置角标：贴在圆角弧内，半透明玻璃片，不许越界 */
+.wallpaperBadge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 15px;
+  color: #fff;
+  background: rgb(15 23 42 / 46%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+/* 删除选择框：同样限制在圆角弧内 */
+.wallpaperCheck {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  color: transparent;
+  background: rgb(255 255 255 / 26%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 58%), 0 1px 4px rgb(8 16 28 / 30%);
+  backdrop-filter: blur(4px);
+}
+
+.wallpaperCheck[data-on] {
+  color: #fff;
+  background: var(--dsw-alias-state-business-primary, #4f7cf7);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%), 0 1px 5px rgb(8 16 28 / 35%);
+}
+
+/* 自定义卡：无图，靠斜向高光 + 磨砂撑出层次 */
+.wallpaperAdd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 32%), transparent 62%),
+    color-mix(in srgb, #fff calc(13% * var(--dsh-aqua-frost, 1)), transparent);
+  backdrop-filter: blur(6px);
+}
+
+.wallpaperAdd:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary);
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 46%), transparent 62%),
+    color-mix(in srgb, #fff calc(24% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+.wallpaperAdd:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+body[data-ds-dark-theme] .wallpaperAdd {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 14%), transparent 62%),
+    color-mix(in srgb, #22262f calc(38% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
+}
+
+body[data-ds-dark-theme] .wallpaperAdd:hover:not(:disabled) {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 20%), transparent 62%),
+    color-mix(in srgb, #2f3542 calc(50% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+.wallpaperPlus {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.wallpaperAddText {
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* 还没有封面时的占位（视频卡 / 载入中的用户图） */
+.wallpaperBlank {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(140deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 4%));
 }

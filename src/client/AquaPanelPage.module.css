@@ -82,34 +82,121 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-/* Toggle pill (shared shape with the knob rows) */
+/* Master toggle — the SAME glass pill recipe as the Appearance chips
+   (`segChip` / `segChipActive` in AquaAppearanceRow.module.css): translucent
+   fill + rim light at rest, specular face + 700 weight + jelly pop when on.
+   Never the accent plate: the panel's own tab bar already owns the brand
+   colour, and two accent blocks on one screen read as competing. */
 
 .toggle,
 .toggleOn {
+  position: relative;
   flex: none;
   height: 30px;
   padding: 0 12px;
   font: inherit;
   font-size: 13px;
   line-height: 20px;
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-layer-1);
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 15px;
+  border: 0;
+  border-radius: 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  color: #10161f;
+  background: color-mix(in srgb, #fff calc(30% * var(--dsh-aqua-frost, 1)), transparent);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%));
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.16s var(--ds-ease-in-out),
+              color 0.16s var(--ds-ease-in-out);
+}
+
+body[data-ds-dark-theme] .toggle,
+body[data-ds-dark-theme] .toggleOn {
+  background: color-mix(in srgb, #cfe0f5 calc(12% * var(--dsh-aqua-frost, 1)), transparent);
+  color: #fff;
 }
 
 .toggle:hover,
 .toggleOn:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+  box-shadow: var(--dsh-aqua-rim, inset 0 1px 0 rgb(255 255 255 / 30%)),
+    0 3px 10px -4px rgb(19 45 83 / 32%);
+}
+
+/* Redeclared HERE on purpose, exactly like the Appearance chips: CSS Modules
+   rewrites `animation-name` to a hashed local name, while aqua.css only ships
+   the global `@keyframes dsh-aqua-jelly`. Declaring it in this module puts the
+   reference and the definition on the same hashed name. */
+@keyframes dsh-aqua-jelly {
+  0% { transform: scale(0.955); }
+  42% { transform: scale(1.032); }
+  68% { transform: scale(0.994); }
+  86% { transform: scale(1.018); }
+  100% { transform: scale(1.012); }
 }
 
 .toggleOn {
-  color: var(--dsw-alias-state-business-primary);
-  border-color: var(--dsw-alias-state-business-primary);
+  color: #0b1220;
+  font-weight: 700;
+  background: linear-gradient(180deg, rgb(255 255 255 / 64%), rgb(255 255 255 / 20%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    inset 0 -1px 0 rgb(19 45 83 / 12%),
+    0 2px 10px -2px rgb(19 45 83 / 20%);
+  transform: scale(1.012);
+  animation: dsh-aqua-jelly 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+body[data-ds-dark-theme] .toggleOn {
+  color: #fff;
+  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 6%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(0 0 0 / 26%),
+    0 2px 12px -2px rgb(0 0 0 / 40%);
+}
+
+/* Motion-sensitive users keep the weight and the brightness, not the bounce. */
+@media (prefers-reduced-motion: reduce) {
+  .toggleOn {
+    animation: none;
+  }
+}
+
+/* Theme OFF: the glass recipe above has nothing to sit on.
+   `--dsh-aqua-rim` / `--dsh-aqua-frost` live on `html[data-dsh-aqua]`, and the
+   page falls back to the host's opaque `bg-base`. A 30%-white pill on a white
+   page is no pill at all — only the label would show. So while the gate
+   attribute is absent, hand the button back to host tokens: a real fill, a real
+   outline, no jelly (it is not switching the glass on visually yet).
+
+   `html:not(...)` keeps this off the enabled state: the attribute rides
+   <html> exactly while the theme is on, so the two branches never overlap. */
+html:not([data-dsh-aqua]) .toggle,
+html:not([data-dsh-aqua]) .toggleOn {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: none;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  transform: none;
+  animation: none;
+}
+
+html:not([data-dsh-aqua]) .toggle:hover,
+html:not([data-dsh-aqua]) .toggleOn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  box-shadow: none;
+}
+
+/* "On" keeps the host's normal label ink and only thickens the weight — the
+   accent-blue label the old recipe used read as a LINK on the light page, not
+   as a filled button. No border recolour either: the outline stays neutral so
+   the pill reads as one solid shape. */
+html:not([data-dsh-aqua]) .toggleOn {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  border-color: var(--dsw-alias-border-l2);
 }
 
 .check {

@@ -17,13 +17,209 @@ import {
 } from './AquaControls.tsx'
 import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
 import { deleteImportedFont, ensureImportedFontFaces, FontImportError, releaseImportedFont, saveImportedFont, verifyImportedFont, type ImportedFont } from './font-store.ts'
-import { loadVideoHandle, saveVideoBlob, saveVideoHandle } from './wallpaper-store.ts'
+import { loadImageBlob, loadVideoCover } from './wallpaper-store.ts'
+import { BUILTIN_WALLPAPERS } from './builtin-wallpapers.ts'
 import type { AquaRowState } from './settings-store.ts'
 import { isChineseLocale, type AquaLocaleKey } from './locales.ts'
 import css from './AquaAppearanceRow.module.css'
 
 /** Font-weight stops: these sliders move in 100s, there is nothing in between. */
 const WEIGHT_TICKS = [300, 400, 500, 600, 700, 800] as const
+
+/** How many user videos the backdrop list holds (mirrors the layer's cap). */
+const MAX_CUSTOM_VIDEOS = 3
+
+/* ------------------------------------------------------------------ 壁纸网格 */
+
+/** One tile: a bundled wallpaper, a user image, or a user video's cover. */
+interface WallpaperTile {
+  /** Setting marker: 'builtin:<id>' | 'img:<id>' | 'idb:<id>'. */
+  marker: string
+  /** Preview bitmap — data URL for bundled, object URL for user content. */
+  url: string
+  /** Bundled tiles cannot be deleted and carry the 预置 badge. */
+  builtin: boolean
+}
+
+/** Copy resolved before render so the grid itself needs no locale seat. */
+interface WallpaperGridCopy {
+  label: string
+  selectAll: string
+  remove: string
+  cancel: string
+  /** Carries `{0}` — replaced with the number of picked tiles. */
+  confirm: string
+  add: string
+  badge: string
+  empty?: string
+  /** Note shown right of the section title (same type as a knob hint). */
+  hint?: string
+}
+
+/**
+ * Wallpaper list: three equal squares per row (two on a narrow panel), bundled
+ * tiles first, user tiles after them, and an "add" tile that matches their size
+ * and roundness exactly.
+ *
+ * Delete is a MODE, not an instant action: it turns each user tile into a
+ * checkbox (bundled tiles stay inert), greys the button until something is
+ * picked, and only the native confirm() actually removes bytes.
+ */
+function WallpaperGrid({ tiles, active, copy, onPick, onAdd, onDelete, addDisabled }: {
+  tiles: WallpaperTile[]
+  active: string
+  copy: WallpaperGridCopy
+  onPick: (marker: string) => void
+  onAdd: () => void
+  onDelete: (markers: string[]) => void
+  addDisabled?: boolean
+}) {
+  const [deleting, setDeleting] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const removable = tiles.filter(tile => !tile.builtin).map(tile => tile.marker)
+  const allPicked = removable.length > 0 && picked.length === removable.length
+
+  const exitDelete = (): void => { setDeleting(false); setPicked([]) }
+  const toggle = (marker: string): void => {
+    setPicked(prev => prev.includes(marker) ? prev.filter(item => item !== marker) : [...prev, marker])
+  }
+  const confirmDelete = (): void => {
+    if (picked.length === 0) return
+    if (!window.confirm(copy.confirm.replace('{0}', String(picked.length)))) return
+    onDelete(picked)
+    exitDelete()
+  }
+
+  return (
+    <div className={css.wallpaperSection}>
+      <div className={css.wallpaperBar}>
+        <span className={css.rowLabel}>{copy.label}</span>
+        {copy.hint !== undefined && copy.hint !== '' && (
+          <span className={css.wallpaperBarHint} title={copy.hint}>{copy.hint}</span>
+        )}
+        {deleting && (
+          <button
+            type="button"
+            className={css.wallpaperTool}
+            onClick={() => { setPicked(allPicked ? [] : [...removable]) }}
+          >
+            {copy.selectAll}
+          </button>
+        )}
+        <button
+          type="button"
+          className={css.wallpaperTool}
+          data-danger={!deleting || picked.length > 0 ? '' : undefined}
+          data-off={(deleting ? picked.length === 0 : removable.length === 0) ? '' : undefined}
+          disabled={deleting ? picked.length === 0 : removable.length === 0}
+          onClick={deleting ? confirmDelete : () => { setDeleting(true) }}
+        >
+          {copy.remove}
+        </button>
+        {deleting && (
+          <button type="button" className={css.wallpaperTool} onClick={exitDelete}>{copy.cancel}</button>
+        )}
+      </div>
+
+      <div className={css.wallpaperGrid}>
+        {tiles.map(tile => (
+          <button
+            key={tile.marker}
+            type="button"
+            className={css.wallpaperCard}
+            data-active={tile.marker === active ? '' : undefined}
+            onClick={() => {
+              if (!deleting) { onPick(tile.marker); return }
+              if (!tile.builtin) toggle(tile.marker)
+            }}
+          >
+            {tile.url === ''
+              ? <span className={css.wallpaperBlank} />
+              : <img src={tile.url} alt="" loading="lazy" draggable={false} />}
+            {tile.builtin && <span className={css.wallpaperBadge}>{copy.badge}</span>}
+            {deleting && !tile.builtin && (
+              <span className={css.wallpaperCheck} data-on={picked.includes(tile.marker) ? '' : undefined}>✓</span>
+            )}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`${css.wallpaperCard} ${css.wallpaperAdd}`}
+          disabled={addDisabled === true}
+          onClick={onAdd}
+        >
+          <span className={css.wallpaperPlus}>＋</span>
+          <span className={css.wallpaperAddText}>{copy.add}</span>
+        </button>
+      </div>
+      {copy.empty !== undefined && tiles.length === 0 && (
+        <div className={css.knobHint}>{copy.empty}</div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Object URLs for `img:<id>` markers.
+ *
+ * Local pictures live in IndexedDB, so a thumbnail cannot be a synchronous
+ * `src`. The hook owns the lifecycle: one object URL per marker, all revoked
+ * when the marker set changes or the panel unmounts.
+ */
+function useMarkerUrls(markers: string[]): Record<string, string> {
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const key = markers.join('|')
+  useEffect(() => {
+    let live = true
+    const created: string[] = []
+    void Promise.all(markers.map(async (marker) => {
+      if (!marker.startsWith('img:')) return null
+      const blob = await loadImageBlob(marker.slice(4))
+      if (blob === null) return null
+      const url = URL.createObjectURL(blob)
+      created.push(url)
+      return [marker, url] as const
+    })).then((pairs) => {
+      if (!live) return
+      const next: Record<string, string> = {}
+      for (const pair of pairs) if (pair !== null) next[pair[0]] = pair[1]
+      setUrls(next)
+    })
+    return () => {
+      live = false
+      for (const url of created) URL.revokeObjectURL(url)
+    }
+  }, [key])
+  return urls
+}
+
+/** Object URLs for the stored first-frame covers of `idb:<id>` videos. */
+function useVideoCovers(markers: string[]): Record<string, string> {
+  const [urls, setUrls] = useState<Record<string, string>>({})
+  const key = markers.join('|')
+  useEffect(() => {
+    let live = true
+    const created: string[] = []
+    void Promise.all(markers.map(async (marker) => {
+      if (!marker.startsWith('idb:')) return null
+      const blob = await loadVideoCover(marker.slice(4))
+      if (blob === null) return null
+      const url = URL.createObjectURL(blob)
+      created.push(url)
+      return [marker, url] as const
+    })).then((pairs) => {
+      if (!live) return
+      const next: Record<string, string> = {}
+      for (const pair of pairs) if (pair !== null) next[pair[0]] = pair[1]
+      setUrls(next)
+    })
+    return () => {
+      live = false
+      for (const url of created) URL.revokeObjectURL(url)
+    }
+  }, [key])
+  return urls
+}
 
 /**
  * Panel groups, in tab order, with the copy key each one uses. Single source
@@ -92,8 +288,13 @@ export interface AquaPanelContentInjected {
   setFluidHue: (value: number) => void
   setFluidDepth: (value: number) => void
   setBgBrightness: (value: number) => void
-  setBackground: (value: 'fluid' | 'wallpaper') => void
+  setBackground: (value: 'fluid' | 'image' | 'video') => void
   setWallpaper: (value: string) => void
+  setVideo: (value: string) => void
+  addCustomImage: (dataUrl: string) => Promise<boolean>
+  removeCustomImages: (markers: string[]) => void
+  addCustomVideo: (file: Blob) => Promise<'ok' | 'full' | 'failed'>
+  removeCustomVideos: (markers: string[]) => void
   setWhale: (value: boolean) => void
   setCritters: (value: boolean) => void
   setMesh: (value: boolean) => void
@@ -179,12 +380,12 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setWhale, setCritters, setMesh, setSpotlight, setSubmenuHold, setMenuOpacity,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
     setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
-    resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetWeights, resetPalette,
+    resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
     setThemePreference,
-    setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights, resetHint,
+    setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
     setBlurChat, setBlurPages, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
   } = props
 
@@ -196,6 +397,11 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const bgBrightnessDark = useStore(s => s.bgBrightnessDark)
   const dark = useStore(s => s.dark)
   const background = useStore(s => s.background)
+  const video = useStore(s => s.video)
+  const customImages = useStore(s => s.customImages)
+  const customVideos = useStore(s => s.customVideos)
+  const imageUrls = useMarkerUrls(customImages)
+  const videoCovers = useVideoCovers(customVideos)
   const whale = useStore(s => s.whale)
   const critters = useStore(s => s.critters)
   const mesh = useStore(s => s.mesh)
@@ -246,10 +452,25 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const chatColor = useStore(s => s.chatColor)
   const locale = useStore(s => s.locale)
 
-  /** Read a picked image; `fileToDataUrl` rejects on oversize / undecodable files. */
+  /** Read a picked image, store it as a user wallpaper, and make it current.
+   *  `fileToDataUrl` downscales to ≤1920px and rejects oversize/undecodable files. */
   const applyImage = (file: File): void => {
-    setBackground('wallpaper')
-    void fileToDataUrl(file).then(setWallpaper).catch(() => { window.alert(t('aqua.wallpaperFailed')) })
+    void fileToDataUrl(file)
+      .then(async (dataUrl) => {
+        const ok = await addCustomImage(dataUrl)
+        if (ok) setBackground('image')
+        else window.alert(t('aqua.wallpaperFailed'))
+      })
+      .catch(() => { window.alert(t('aqua.wallpaperFailed')) })
+  }
+
+  /** Read a picked video, capture its cover, list it, and switch the backdrop. */
+  const applyVideo = (file: File): void => {
+    void addCustomVideo(file).then((result) => {
+      if (result === 'full') window.alert(t('aqua.videoFull'))
+      else if (result === 'failed') window.alert(t('aqua.videoSaveFailed'))
+      else setBackground('video')
+    })
   }
 
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -269,76 +490,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
      headers are hidden and an `open` flag there could never be read. */
   const [openRegionMap, setOpenRegionMap] = useState<Record<string, boolean>>({})
 
-  // Videos are `idb:` blobs, `fsa:` remembered-file handles, or legacy
-  // `data:video/` URLs.
-  const isVideoWallpaper = wallpaper.startsWith('data:video/') || wallpaper.startsWith('idb:') || wallpaper.startsWith('fsa:')
-
-  /** Pick a video. Chromium: File System Access — the browser remembers the
-   *  file authorization, so later visits re-read the ORIGINAL file with no
-   *  storage copy. Other browsers (and Electron) fall back to the plain file input. */
-  const pickVideo = (): void => {
-    if (hasNativeFileSystemAccess()) {
-      const picker = window.showOpenFilePicker
-      if (picker === undefined) return
-      void (async () => {
-        try {
-          const [handle] = await picker({
-            multiple: false,
-            types: [{ description: 'Video', accept: { 'video/*': ['.mp4', '.webm', '.ogg', '.mov', '.m4v', '.mkv'] } }],
-          })
-          if (handle === undefined) return
-          setBackground('wallpaper')
-          if (await saveVideoHandle(handle)) {
-            setWallpaper(`fsa:${handle.name}`)
-          } else {
-            const file = await handle.getFile()
-            void saveVideoBlob(file).then((id) => {
-              if (id !== '') setWallpaper(id)
-              // `fileToDataUrl` decodes IMAGES; handing it a video only ever
-              // produced a silent rejection (and a multi-MB data URL if it had
-              // worked, which localStorage cannot hold).
-              else window.alert(t('aqua.videoSaveFailed'))
-            })
-          }
-        } catch {
-          /* picker cancelled — keep current state */
-        }
-      })()
-    } else {
-      videoRef.current?.click()
-    }
-  }
-
-  /** 选择视频 click: an fsa: video with stale permission re-authorizes in
-   *  one click (no picker); anything else opens the picker. */
-  const onChooseVideo = (): void => {
-    if (wallpaper.startsWith('fsa:') && hasNativeFileSystemAccess()) {
-      void (async () => {
-        const handle = await loadVideoHandle()
-        if (handle !== null) {
-          try {
-            const permission = await handle.queryPermission({ mode: 'read' })
-            if (permission === 'granted') {
-              authorizeVideo()
-              return
-            }
-            if (permission === 'prompt') {
-              const next = await handle.requestPermission({ mode: 'read' })
-              if (next === 'granted') {
-                authorizeVideo()
-                return
-              }
-            }
-          } catch {
-            /* fall through to re-pick */
-          }
-        }
-        pickVideo()
-      })()
-    } else {
-      pickVideo()
-    }
-  }
 
   // The brightness knob only ever offers the half that makes sense for the
   // resolved scheme: dark mode darkens (0-50), light mode brightens (50-100).
@@ -470,21 +621,21 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
   return (
     <div className={css.group}>
-      {/* 外观：与「设置 → 外观」同一个开关，不折叠 */}
+      {/* 外观：与「设置 → 外观」同一个开关，不折叠。三态独占一行、左对齐；
+          标题文字已去掉，无障碍名称仍由 Segmented 的 aria-label 提供。 */}
       <section className={`${css.subGroup} ${css.spanAll}`}>
-        <div className={css.subTitle}>{t('aqua.appearance')}</div>
-        <div className={css.controls}>
+        <div className={css.appearanceHead}>
           <Segmented
+            variant="chips"
             label={t('aqua.appearance')}
             value={preference}
             options={[
-              { id: 'light' as const, label: t('aqua.appearanceLight') },
-              { id: 'dark' as const, label: t('aqua.appearanceDark') },
-              { id: 'system' as const, label: t('aqua.appearanceSystem') },
+              { id: 'light' as const, label: t('aqua.appearanceLight'), icon: '☀' },
+              { id: 'dark' as const, label: t('aqua.appearanceDark'), icon: '☾' },
+              { id: 'system' as const, label: t('aqua.appearanceSystem'), icon: '◐' },
             ]}
             onSelect={setThemePreference}
           />
-          <div className={css.knobHint}>{t('aqua.appearanceHint')}</div>
         </div>
       </section>
 
@@ -496,6 +647,23 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           onChange={(id) => { selectTab(id as PanelTab) }}
           items={PANEL_TABS.map(item => ({ id: item.id, label: t(item.label) }))}
         />
+        {/* 背景页的流体/图片/视频是「背景」这一格的下一层，做成同款连贯胶囊
+            直接吸附在主标签条下方；其余页不渲染，避免多出一条空行。 */}
+        {tab === 'background' && (
+          <div className={css.subTabRow}>
+            <Segmented
+              variant="bar"
+              label={t('aqua.background')}
+              value={background}
+              options={[
+                { id: 'fluid' as const, label: t('aqua.backgroundFluid') },
+                { id: 'image' as const, label: t('aqua.backgroundImage') },
+                { id: 'video' as const, label: t('aqua.backgroundVideo') },
+              ]}
+              onSelect={setBackground}
+            />
+          </div>
+        )}
       </div>
 
       {/* 玻璃材质 */}
@@ -517,18 +685,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
         visible={tab === 'background'}
         hideHeader
       >
-        <div className={css.row}>
-          <Segmented
-            label={t('aqua.background')}
-            value={background}
-            options={[
-              { id: 'fluid' as const, label: t('aqua.backgroundFluid') },
-              { id: 'wallpaper' as const, label: t('aqua.backgroundWallpaper') },
-            ]}
-            onSelect={setBackground}
-          />
-        </div>
-
         {background === 'fluid' && (
           <>
             <Knob label={t('aqua.fluidHue')} value={fluidHue} min={0} max={360} step={1} unit="°" onChange={setFluidHue} />
@@ -536,68 +692,90 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           </>
         )}
 
-        {background === 'wallpaper' && (
+        {background === 'image' && (
           <>
-            <div className={css.row}>
-              <span className={css.rowLabel}>{t('aqua.wallpaper')}</span>
-              <div className={css.wallpaperPick}>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  className={css.fileInput}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file !== undefined) {
-                      applyImage(file)
-                    }
-                    e.target.value = ''
-                  }}
-                />
-                <input
-                  ref={videoRef}
-                  type="file"
-                  accept="video/mp4,video/webm,video/ogg,video/quicktime"
-                  className={css.fileInput}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file !== undefined) {
-                      setBackground('wallpaper')
-                      void saveVideoBlob(file).then((id) => {
-                        if (id !== '') setWallpaper(id)
-                        else window.alert(t('aqua.videoSaveFailed'))
-                      })
-                    }
-                    e.target.value = ''
-                  }}
-                />
-                <button type="button" className={css.pickButton} onClick={() => { fileRef.current?.click() }}>
-                  {t('aqua.chooseImage')}
-                </button>
-                <button type="button" className={css.pickButton} onClick={onChooseVideo}>
-                  {t('aqua.chooseVideo')}
-                </button>
-                {wallpaper !== '' && (
-                  <button type="button" className={css.deleteButton} onClick={() => { setWallpaper('') }}>
-                    {t('aqua.deleteWallpaper')}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className={css.knobHint}>{t('aqua.wallpaperHint')}</div>
-            {!isVideoWallpaper && (
-              <>
-                <Knob label={t('aqua.wallpaperBlur')} value={wallpaperBlur} min={0} max={40} step={0.5} unit="px" onChange={setWallpaperBlur} />
-                <Knob label={t('aqua.wallpaperFrost')} value={wallpaperFrost} min={0} max={100} step={1} unit="%" onChange={setWallpaperFrost} />
-              </>
-            )}
-            {isVideoWallpaper && (
-              <>
-                <Knob label={t('aqua.videoBlur')} value={videoBlur} min={0} max={40} step={0.5} unit="px" onChange={setVideoBlur} />
-                <Knob label={t('aqua.videoBrightness')} value={videoBrightness} min={0} max={100} step={1} unit="%" onChange={setVideoBrightness} />
-                <div className={css.knobHint}>{t('aqua.videoHint')}</div>
-              </>
-            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className={css.fileInput}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file !== undefined) applyImage(file)
+                e.target.value = ''
+              }}
+            />
+            <WallpaperGrid
+              tiles={[
+                ...BUILTIN_WALLPAPERS.map(item => ({
+                  marker: `builtin:${item.id}`,
+                  url: item.dataUrl,
+                  builtin: true,
+                })),
+                ...customImages.map(marker => ({
+                  marker,
+                  url: imageUrls[marker] ?? '',
+                  builtin: false,
+                })),
+              ]}
+              active={wallpaper}
+              copy={{
+                label: t('aqua.wallpaperList'),
+                selectAll: t('aqua.selectAll'),
+                remove: t('aqua.deletePicked'),
+                cancel: t('aqua.cancel'),
+                confirm: t('aqua.deleteWallpaperConfirm'),
+                add: t('aqua.customWallpaper'),
+                badge: t('aqua.builtinBadge'),
+                hint: t('aqua.wallpaperHint'),
+              }}
+              onPick={setWallpaper}
+              onAdd={() => { fileRef.current?.click() }}
+              onDelete={removeCustomImages}
+            />
+            <Knob label={t('aqua.wallpaperBlur')} value={wallpaperBlur} min={0} max={40} step={0.5} unit="px" onChange={setWallpaperBlur} />
+            <Knob label={t('aqua.wallpaperFrost')} value={wallpaperFrost} min={0} max={100} step={1} unit="%" onChange={setWallpaperFrost} />
+          </>
+        )}
+
+        {background === 'video' && (
+          <>
+            <input
+              ref={videoRef}
+              type="file"
+              accept="video/mp4,video/webm,video/ogg,video/quicktime"
+              className={css.fileInput}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file !== undefined) applyVideo(file)
+                e.target.value = ''
+              }}
+            />
+            <WallpaperGrid
+              tiles={customVideos.map(marker => ({
+                marker,
+                url: videoCovers[marker] ?? '',
+                builtin: false,
+              }))}
+              active={video}
+              copy={{
+                label: t('aqua.videoList'),
+                selectAll: t('aqua.selectAll'),
+                remove: t('aqua.deletePicked'),
+                cancel: t('aqua.cancel'),
+                confirm: t('aqua.deleteWallpaperConfirm'),
+                add: t('aqua.customVideo'),
+                badge: t('aqua.builtinBadge'),
+                empty: t('aqua.videoEmptyHint'),
+              }}
+              onPick={setVideo}
+              onAdd={() => { videoRef.current?.click() }}
+              onDelete={removeCustomVideos}
+              addDisabled={customVideos.length >= MAX_CUSTOM_VIDEOS}
+            />
+            <Knob label={t('aqua.videoBlur')} value={videoBlur} min={0} max={40} step={0.5} unit="px" onChange={setVideoBlur} />
+            <Knob label={t('aqua.videoBrightness')} value={videoBrightness} min={0} max={100} step={1} unit="%" onChange={setVideoBrightness} />
+            <div className={css.knobHint}>{t('aqua.videoHint')}</div>
           </>
         )}
 
@@ -692,13 +870,13 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
         <div className={css.fieldRow}>
           <Knob label={t('aqua.weightBody')} value={weightBody} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightBody} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetWeights} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWeightBody(400) }} />
           <PreviewBubble text={t('aqua.previewBodyWeight')} style={{ fontWeight: weightBody }} />
         </div>
 
         <div className={css.fieldRow}>
           <Knob label={t('aqua.weightHeading')} value={weightHeading} min={400} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightHeading} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetWeights} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWeightHeading(600) }} />
           <PreviewBubble
             text={t('aqua.previewHeadingWeight')}
             style={{ fontWeight: weightHeading, fontSize: 15 }}
@@ -717,7 +895,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             restoreLabel={t('aqua.fontRestoreAll')}
             deleteLabel={t('aqua.deleteFont')}
           />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetHint} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintFont('') }} />
         </div>
         {/* The hover bubble is gone: the note sits in the page, right under the
             picker, exactly like 正文字体 does. A tooltip that only appears while
@@ -725,11 +903,11 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
         <div className={css.knobHint}>{t('aqua.hintFontHint')}</div>
         <div className={css.fieldRow}>
           <Knob label={t('aqua.hintWeight')} value={hintWeight} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setHintWeight} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetHint} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintWeight(400) }} />
         </div>
         <div className={css.fieldRow}>
           <Knob label={t('aqua.hintOpacity')} value={hintOpacity} min={40} max={100} step={5} unit="%" onChange={setHintOpacity} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetHint} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintOpacity(80) }} />
         </div>
         <div className={css.knobHint}>{t('aqua.hintGroupHint')}</div>
 
@@ -793,7 +971,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             }))}
             onChange={setHintColor}
           />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetHint} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintColor('') }} />
         </div>
         <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.hintColorHint')}</div>
       </Collapsible>

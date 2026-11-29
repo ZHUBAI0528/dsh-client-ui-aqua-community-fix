@@ -23,10 +23,16 @@ export interface AquaRowState {
   bgBrightnessDark: number
   /** Resolved palette is dark (brightness knob = darkening half). */
   dark: boolean
-  /** Backdrop source: fluid board or custom wallpaper. */
-  background: 'fluid' | 'wallpaper'
-  /** Wallpaper image data URL. */
+  /** Backdrop source: fluid board, image wallpaper, or video wallpaper. */
+  background: 'fluid' | 'image' | 'video'
+  /** Image wallpaper marker: '' | 'builtin:<id>' | 'img:<id>'. */
   wallpaper: string
+  /** Video wallpaper marker: '' | 'idb:<id>' | 'fsa:<name>'. */
+  video: string
+  /** User image markers in display order (bundled ones are not listed). */
+  customImages: string[]
+  /** User video markers in display order (max three). */
+  customVideos: string[]
   /** Particle whale in the chat area center. */
   whale: boolean
   /** Ambient marine life (fish / bubbles / plankton). */
@@ -121,8 +127,11 @@ export interface AquaSettingsPayload {
   bgBrightnessLight: number
   bgBrightnessDark: number
   dark: boolean
-  background: 'fluid' | 'wallpaper'
+  background: 'fluid' | 'image' | 'video'
   wallpaper: string
+  video: string
+  customImages: string[]
+  customVideos: string[]
   whale: boolean
   critters: boolean
   mesh: boolean
@@ -202,6 +211,9 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       dark: false,
       background: 'fluid',
       wallpaper: '',
+      video: '',
+      customImages: [],
+      customVideos: [],
       whale: true,
       critters: true,
       mesh: true,
@@ -267,6 +279,9 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.dark = next.dark
         d.background = next.background
         d.wallpaper = next.wallpaper
+        d.video = next.video
+        d.customImages = next.customImages
+        d.customVideos = next.customVideos
         d.whale = next.whale
         d.critters = next.critters
         d.mesh = next.mesh

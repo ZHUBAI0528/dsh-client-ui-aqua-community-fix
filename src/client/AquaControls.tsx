@@ -5,7 +5,7 @@
  * cards, the hover preview bubble, and the wallpaper file reader.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import css from './AquaAppearanceRow.module.css'
 
 /** One slider + number box, wired to a single value. */
@@ -45,6 +45,8 @@ export function Knob({ label, value, min, max, step, unit, onChange, ticks }: Kn
     const span = max - min
     return span > 0 ? (tick - min) / span : 0
   }
+  // 0..1：CSS 用它算已完成段长度与末端光点位置（与刻度同一套坐标）
+  const ratio = tickPercent(value)
 
   const commit = (raw: string): void => {
     const parsed = Number(raw)
@@ -62,17 +64,20 @@ export function Knob({ label, value, min, max, step, unit, onChange, ticks }: Kn
     // slider takes the label, the number box names itself.
     <div className={css.knob}>
       <label className={css.knobLabel} htmlFor={uid}>{label}</label>
-      <span className={css.sliderWrap}>
+      <span className={css.sliderWrap} style={{ '--knob-ratio': ratio } as CSSProperties}>
         <input
           id={uid}
           type="range"
           className={css.slider}
+          style={{ '--knob-pct': `${ratio * 100}%` } as CSSProperties}
           min={min}
           max={max}
           step={step}
           value={value}
           onChange={(e) => { onChange(clamp(Number(e.target.value))) }}
         />
+        {/* 已完成段末端的亮点，纯装饰：thumb 盖住中心，露出的是一圈光晕 */}
+        <span className={css.sliderGlow} aria-hidden="true" />
         {visibleTicks.length > 0 && (
           // Decorative: the slider already announces min/max/step, these just
           // make the discrete stops visible instead of implied.
@@ -115,6 +120,8 @@ export function Knob({ label, value, min, max, step, unit, onChange, ticks }: Kn
 export interface SegmentedOption<T extends string> {
   id: T
   label: string
+  /** Glyph swapped in for the label once the panel is too narrow for words. */
+  icon?: string
 }
 
 export interface SegmentedProps<T extends string> {
@@ -123,21 +130,48 @@ export interface SegmentedProps<T extends string> {
   value: T
   options: readonly SegmentedOption<T>[]
   onSelect: (value: T) => void
+  /**
+   * Visual form. `joined` (default) is the hairline-framed cell strip.
+   * `chips` renders standalone glass pills whose selection is a jelly pop plus
+   * a heavier weight — no accent plate, because the card tab bar right below
+   * already owns the accent fill. `bar` is ONE continuous capsule: outer ends
+   * rounded, inner joints squared off, reusing the card tab bar's exact look so
+   * it docks right under it as a second-level strip.
+   */
+  variant?: 'joined' | 'chips' | 'bar'
 }
 
 /** Render a segmented picker (2-3 mutually exclusive choices). */
-export function Segmented<T extends string>({ label, value, options, onSelect }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onSelect, variant = 'joined' }: SegmentedProps<T>) {
+  const chips = variant === 'chips'
+  const bar = variant === 'bar'
   return (
-    <div className={css.segmented} role="group" aria-label={label}>
+    <div
+      className={bar ? css.tabBarInline : chips ? `${css.segmented} ${css.segChips}` : css.segmented}
+      role="group"
+      aria-label={label}
+    >
       {options.map(option => (
         <button
           key={option.id}
           type="button"
-          className={option.id === value ? css.segActive : css.seg}
+          className={bar
+            ? (option.id === value ? `${css.tabCard} ${css.tabCardActive}` : css.tabCard)
+            : chips
+              ? (option.id === value ? `${css.segChip} ${css.segChipActive}` : css.segChip)
+              : (option.id === value ? css.segActive : css.seg)}
           aria-pressed={option.id === value}
+          title={chips ? option.label : undefined}
           onClick={() => { onSelect(option.id) }}
         >
-          {option.label}
+          {chips && option.icon !== undefined
+            ? (
+                <>
+                  <span className={css.segIcon} aria-hidden="true">{option.icon}</span>
+                  <span className={css.segLabel}>{option.label}</span>
+                </>
+              )
+            : option.label}
         </button>
       ))}
     </div>
@@ -440,7 +474,7 @@ export function PalettePicker({ label, value, options, onChange, sample, accentS
               className={option.id === value ? `${css.paletteCard} ${css.paletteCardActive}` : css.paletteCard}
               style={isTheme
                 ? undefined
-                : ({ '--palette-ink': ink.primary, '--palette-accent': ink.accent } as React.CSSProperties)}
+                : ({ '--palette-ink': ink.primary, '--palette-accent': ink.accent } as CSSProperties)}
               onClick={() => { onChange(option.id) }}
             >
               <span className={css.paletteTop}>

@@ -63,6 +63,9 @@ export function apply(ctx: ClientContext): void {
       dark: layer.getDark(),
       background: s.background,
       wallpaper: s.wallpaper,
+      video: s.video,
+      customImages: s.customImages,
+      customVideos: s.customVideos,
       whale: s.whale,
       critters: s.critters,
       mesh: s.mesh,
@@ -162,6 +165,28 @@ export function apply(ctx: ClientContext): void {
       },
       setWallpaper: (wallpaper) => {
         layer.setWallpaper(wallpaper)
+        sync()
+      },
+      setVideo: (video) => {
+        layer.setVideo(video)
+        sync()
+      },
+      addCustomImage: async (dataUrl) => {
+        const ok = await layer.addCustomImage(dataUrl)
+        sync()
+        return ok
+      },
+      removeCustomImages: (markers) => {
+        layer.removeCustomImages(markers)
+        sync()
+      },
+      addCustomVideo: async (file) => {
+        const result = await layer.addCustomVideo(file)
+        sync()
+        return result
+      },
+      removeCustomVideos: (markers) => {
+        layer.removeCustomVideos(markers)
         sync()
       },
       setWhale: (whale) => {

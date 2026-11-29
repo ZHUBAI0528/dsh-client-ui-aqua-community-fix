@@ -17,7 +17,26 @@ import { ensureAmbientScene, removeAmbientScene, ensurePageFades, removePageFade
 import { startEdgeMetrics, type EdgeMetricsHandle } from './edge-metrics.ts'
 import { attachFluidShader, SITE_FLUID_PARAMS, type FluidParams, type FluidShaderHandle } from './fluid-shader.ts'
 import { fluidToneColors, HUE_BASE } from './fluid-tones.ts'
-import { deleteVideoBlob, deleteVideoHandle, loadVideoBlob, loadVideoHandle } from './wallpaper-store.ts'
+import {
+  deleteImageBlob,
+  deleteVideoBlob,
+  deleteVideoCover,
+  deleteVideoHandle,
+  loadImageBlob,
+  loadVideoBlob,
+  loadVideoHandle,
+  saveImageBlob,
+  saveVideoBlob,
+  saveVideoCover,
+} from './wallpaper-store.ts'
+import { builtinWallpaperUrl, BUILTIN_WALLPAPERS } from './builtin-wallpapers.ts'
+import { extractVideoCover } from './video-cover.ts'
+
+/** How many user videos the backdrop list holds. */
+const MAX_CUSTOM_VIDEOS = 3
+/** Cover bitmap size for a video tile (16:9 so the crop reads as the video). */
+const COVER_WIDTH = 480
+const COVER_HEIGHT = 270
 import { attachFluidInteractions } from './fluid-interactions.ts'
 import { startSeamStamper } from './seam-stamper.ts'
 import { startSubmenuHold } from './submenu-hold.ts'
@@ -110,7 +129,13 @@ const HINT_COLOR_SOURCE = '@zhubai0528/dsh-client-ui-aqua-community-fix/hint'
 /** Override-stack source for the selected text-colour palette (its own layer). */
 const PALETTE_SOURCE = '@zhubai0528/dsh-client-ui-aqua-community-fix/typography'
 
-const FONT_STACK = "'Space Grotesk Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', "
+/**
+ * Latin rides Space Grotesk (300–700 variable). CJK rides the bundled
+ * `Aqua Sans SC` subset (100–900 variable) because every system CJK face on
+ * Windows ships Regular and Bold only — a 500 or 600 request would be snapped
+ * to 400/700, which is what made the six weight stops look like a bold switch.
+ */
+const FONT_STACK = "'Space Grotesk Variable', 'Aqua Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', "
   + "'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
 /** Scheme-invariant override value (applied to both palettes). */
@@ -160,19 +185,30 @@ export const AQUA_TOKEN_OVERRIDES: ThemeTokenOverrides = {
   '--dsw-alias-border-inverted2': { light: 'rgba(19, 45, 83, 0.08)', dark: 'rgba(148, 180, 220, 0.08)' },
 
   // Text ink.
-  '--dsw-alias-label-primary': { light: '#13243E', dark: '#EAF2FC' },
-  '--dsw-alias-label-secondary': { light: '#40597A', dark: '#AFC3DC' },
-  '--dsw-alias-label-tertiary': { light: '#5D7696', dark: '#8399B5' },
-  '--dsw-alias-label-caption': { light: '#7E93AC', dark: '#6B829F' },
-  '--dsw-alias-label-dimmed': { light: '#C9D4E2', dark: '#4E5F76' },
+  //
+  // BOTH RAMPS ARE NEUTRAL ON PURPOSE. The schemes' surfaces are cool
+  // white-blue (light #F4F8FD base) and deep-sea navy (dark #0C121B), and the
+  // ink used to be authored in the same family — #13243E / #40597A / #5D7696
+  // on light, #EAF2FC / #AFC3DC / #8399B5 on dark. Read on their own those are
+  // "navy" and "cool white", but every piece of copy on every surface
+  // (sidebar, top bar, chat, 设置) was tinted the same way, so the default text
+  // colour read as blue rather than black / white. Both ramps are now grey
+  // stairs: the same five levels of contrast, and only a 3–8 point cool lean so
+  // the ink does not look dirty against the blue-tinted glass.
+  '--dsw-alias-label-primary': { light: '#151719', dark: '#EBECEE' },
+  '--dsw-alias-label-secondary': { light: '#46484B', dark: '#B8BABC' },
+  '--dsw-alias-label-tertiary': { light: '#64666A', dark: '#8E9093' },
+  '--dsw-alias-label-caption': { light: '#84868A', dark: '#76787C' },
+  '--dsw-alias-label-dimmed': { light: '#CBCCCE', dark: '#585B60' },
+  // The one token that MEANS blue (brand / accent copy). Left as authored.
   '--dsw-alias-label-primary-bluish': { light: '#2E5EB8', dark: '#BFD6F6' },
-  '--dsw-alias-label-primary-dimmed': { light: '#1E3556', dark: '#D7E3F4' },
-  '--dsw-alias-label-primary-inverted': { light: '#FFFFFF', dark: '#162130' },
+  '--dsw-alias-label-primary-dimmed': { light: '#2D2F32', dark: '#D9DADD' },
+  '--dsw-alias-label-primary-inverted': { light: '#FFFFFF', dark: '#17191B' },
   '--dsw-alias-label-primary-foreground': { light: '#FFFFFF', dark: '#FFFFFF' },
 
-  // Brand (wordmark ink stays scheme ink; accents go business blue).
-  '--dsw-alias-brand-primary': { light: '#13243E', dark: '#EAF2FC' },
-  '--dsw-alias-brand-text': { light: '#13243E', dark: '#EAF2FC' },
+  // Brand (wordmark ink follows the scheme ink; accents go business blue).
+  '--dsw-alias-brand-primary': { light: '#151719', dark: '#EBECEE' },
+  '--dsw-alias-brand-text': { light: '#151719', dark: '#EBECEE' },
   '--dsw-alias-brand-primary-invert': { light: '#FFFFFF', dark: '#0C121B' },
   '--dsw-alias-brand-primary-new-colorprimary-new-color': { light: '#3F76D8', dark: '#6E9BE8' },
 
@@ -283,10 +319,16 @@ export interface AquaSettings {
   bgBrightnessLight: number
   /** Background brightness for the DARK appearance (0 = pure black, 50 = off). */
   bgBrightnessDark: number
-  /** Backdrop source: the living fluid board or a custom wallpaper. */
-  background: 'fluid' | 'wallpaper'
-  /** Wallpaper image data URL (empty until one is picked). */
+  /** Backdrop source: the living fluid board, an image, or a video. */
+  background: BackgroundSource
+  /** Image wallpaper marker: '' | 'builtin:<id>' | 'img:<id>'. */
   wallpaper: string
+  /** Video wallpaper marker: '' | 'idb:<id>' | 'fsa:<name>'. */
+  video: string
+  /** User image markers in display order (bundled wallpapers are not listed). */
+  customImages: string[]
+  /** User video markers in display order (capped at three). */
+  customVideos: string[]
   /** Particle whale in the chat area center (the harness hero fish). */
   whale: boolean
   /** Ambient marine life (fish / bubbles / plankton). */
@@ -390,6 +432,9 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   bgBrightnessDark: 50,
   background: 'fluid',
   wallpaper: '',
+  video: '',
+  customImages: [],
+  customVideos: [],
   whale: true,
   critters: true,
   mesh: true,
@@ -514,6 +559,15 @@ type StringKey = keyof typeof STRING_KEYS
 
 const BACKGROUND_KEY = 'dsh.ui-aqua.background'
 const WALLPAPER_KEY = 'dsh.ui-aqua.wallpaper'
+/** Video wallpaper marker (split out of WALLPAPER_KEY so images and videos can
+ *  keep separate lists and the background can name which one is in force). */
+const VIDEO_KEY = 'dsh.ui-aqua.video'
+/** User image markers in display order (bundled wallpapers are not listed). */
+const CUSTOM_IMAGES_KEY = 'dsh.ui-aqua.customImages'
+/** User video markers in display order (capped at three). */
+const CUSTOM_VIDEOS_KEY = 'dsh.ui-aqua.customVideos'
+/** Set once the v2 backdrop layout has been rewritten into the v3 shape. */
+const MIGRATED_KEY = 'dsh.ui-aqua.migrated-v3'
 const WHALE_KEY = 'dsh.ui-aqua.whale'
 const CRITTERS_KEY = 'dsh.ui-aqua.critters'
 const MESH_KEY = 'dsh.ui-aqua.mesh'
@@ -576,17 +630,21 @@ function writeSetting(key: NumericKey, value: number): void {
   }
 }
 
-/** Read the backdrop source ('fluid' or 'wallpaper'). */
-function readBackground(): 'fluid' | 'wallpaper' {
+/** Backdrop source: the living fluid board, an image, or a video. */
+export type BackgroundSource = 'fluid' | 'image' | 'video'
+
+/** Read the backdrop source ('fluid' when absent or written by an old build). */
+function readBackground(): BackgroundSource {
   try {
-    return localStorage.getItem(BACKGROUND_KEY) === 'wallpaper' ? 'wallpaper' : 'fluid'
+    const raw = localStorage.getItem(BACKGROUND_KEY)
+    return raw === 'image' || raw === 'video' ? raw : 'fluid'
   } catch {
     return 'fluid'
   }
 }
 
 /** Persist the backdrop source. */
-function writeBackground(value: 'fluid' | 'wallpaper'): void {
+function writeBackground(value: BackgroundSource): void {
   try {
     localStorage.setItem(BACKGROUND_KEY, value)
   } catch {
@@ -594,7 +652,7 @@ function writeBackground(value: 'fluid' | 'wallpaper'): void {
   }
 }
 
-/** Read the wallpaper data URL (absent/oversized means empty). */
+/** Read the image wallpaper marker ('' | 'builtin:<id>' | 'img:<id>'). */
 function readWallpaper(): string {
   try {
     return localStorage.getItem(WALLPAPER_KEY) ?? ''
@@ -603,10 +661,50 @@ function readWallpaper(): string {
   }
 }
 
-/** Persist the wallpaper data URL (quota failures keep it in memory only). */
+/** Persist the image wallpaper marker. */
 function writeWallpaper(value: string): void {
   try {
     localStorage.setItem(WALLPAPER_KEY, value)
+  } catch {
+    /* in-memory state still applies for this tab */
+  }
+}
+
+/** Read the video wallpaper marker ('' | 'idb:<id>' | 'fsa:<name>'). */
+function readVideo(): string {
+  try {
+    return localStorage.getItem(VIDEO_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** Persist the video wallpaper marker. */
+function writeVideo(value: string): void {
+  try {
+    localStorage.setItem(VIDEO_KEY, value)
+  } catch {
+    /* in-memory state still applies for this tab */
+  }
+}
+
+/** Read a marker list stored as a JSON array (absent/garbage means empty). */
+function readMarkerList(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is string => typeof item === 'string')
+  } catch {
+    return []
+  }
+}
+
+/** Persist a marker list (id arrays are tiny, so quota is not a concern). */
+function writeMarkerList(key: string, value: string[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
   } catch {
     /* in-memory state still applies for this tab */
   }
@@ -782,6 +880,10 @@ export class AquaLayer {
   private videoObjectUrl: string | undefined
   /** IndexedDB id backing the current object URL (guards against reloads). */
   private videoBlobId: string | undefined
+  /** Object URL of the current user-image wallpaper (revoked on replace). */
+  private imageObjectUrl: string | undefined
+  /** IndexedDB id backing {@link imageObjectUrl}. */
+  private imageObjectId: string | undefined
   private readonly ctx: Context
 
   /**
@@ -796,7 +898,7 @@ export class AquaLayer {
           this.sync()
         }
         const key = event.key
-        if (key !== null && (key in NUMERIC_KEYS || key in STRING_KEYS || key === BACKGROUND_KEY || key === WALLPAPER_KEY || key === WHALE_KEY || key === CRITTERS_KEY || key === MESH_KEY || key === SPOTLIGHT_KEY)) {
+        if (key !== null && (key in NUMERIC_KEYS || key in STRING_KEYS || key === BACKGROUND_KEY || key === WALLPAPER_KEY || key === VIDEO_KEY || key === CUSTOM_IMAGES_KEY || key === CUSTOM_VIDEOS_KEY || key === WHALE_KEY || key === CRITTERS_KEY || key === MESH_KEY || key === SPOTLIGHT_KEY)) {
           this.reloadSettings()
           if (this.enabled) { this.scheduleApply(); this.applyTokens(); this.applyFluidPalettes(); this.syncWhale() }
         }
@@ -828,11 +930,83 @@ export class AquaLayer {
     }, 'ui-aqua: layer lifecycle')
     this.enabled = readEnabled()
     this.reloadSettings()
+    this.migrateLegacyWallpaper()
     this.dark = this.resolveScheme()
     this.sync()
     // Interaction shim: independent of the visual flip — turning the glass
     // theme off must not change how submenus answer a click.
     this.syncSubmenuHold()
+  }
+
+  /**
+   * One-shot upgrade from the pre-v3 backdrop layout.
+   *
+   * Old shape: `background: 'wallpaper'` plus one `wallpaper` value that was a
+   * picture data URL OR a video marker. New shape: a three-way source
+   * (`fluid`/`image`/`video`), separate picture and video markers, and user
+   * pictures in IndexedDB instead of the 5MB localStorage quota.
+   *
+   * A data URL cannot be moved synchronously, so that branch swaps the marker
+   * first and copies the bytes in the background — `applySettings` still paints
+   * a `data:` value, so the picture never blinks out mid-migration. The marker
+   * key makes the whole pass idempotent.
+   */
+  private migrateLegacyWallpaper(): void {
+    let legacyBackground: string | null
+    let legacyValue: string | null
+    let done: string | null
+    try {
+      done = localStorage.getItem(MIGRATED_KEY)
+      legacyBackground = localStorage.getItem(BACKGROUND_KEY)
+      legacyValue = localStorage.getItem(WALLPAPER_KEY)
+    } catch {
+      return
+    }
+    if (done === '1' || legacyBackground !== 'wallpaper') return
+    try {
+      localStorage.setItem(MIGRATED_KEY, '1')
+    } catch {
+      /* marker is best-effort: a re-run converges on the same state anyway */
+    }
+
+    const value = legacyValue ?? ''
+    const isVideo = value.startsWith('data:video/') || value.startsWith('idb:') || value.startsWith('fsa:')
+    if (value !== '' && isVideo) {
+      writeVideo(value)
+      writeMarkerList(CUSTOM_VIDEOS_KEY, [value])
+      writeWallpaper('')
+      writeBackground('video')
+      this.reloadSettings()
+      if (this.enabled) this.scheduleApply()
+      return
+    }
+    if (value.startsWith('data:image/')) {
+      writeBackground('image')
+      // Keep the data URL in place until the blob lands: the render path has a
+      // `data:` fallback precisely so the backdrop never goes empty here.
+      writeWallpaper(value)
+      void (async () => {
+        try {
+          const blob = await (await fetch(value)).blob()
+          const marker = await saveImageBlob(blob)
+          if (marker === '') return
+          writeWallpaper(marker)
+          writeMarkerList(CUSTOM_IMAGES_KEY, [marker])
+          this.reloadSettings()
+          if (this.enabled) this.scheduleApply()
+        } catch {
+          /* keep the data URL; it still renders and still survives a restart */
+        }
+      })()
+      return
+    }
+    // No picture at all (or an unknown shape): land on the image page with the
+    // first bundled wallpaper selected, so the page is never a bare backdrop.
+    const first = BUILTIN_WALLPAPERS[0]
+    writeWallpaper(first === undefined ? '' : `builtin:${first.id}`)
+    writeBackground('image')
+    this.reloadSettings()
+    if (this.enabled) this.scheduleApply()
   }
 
   /** Current enable state (the settings row mirrors this). */
@@ -941,6 +1115,9 @@ export class AquaLayer {
       chatAlpha: readSetting('chatAlpha'),
       background: readBackground(),
       wallpaper: readWallpaper(),
+      video: readVideo(),
+      customImages: readMarkerList(CUSTOM_IMAGES_KEY),
+      customVideos: readMarkerList(CUSTOM_VIDEOS_KEY),
       whale: readWhale(),
       critters: readCritters(),
       mesh: readMesh(),
@@ -1050,34 +1227,132 @@ export class AquaLayer {
   }
 
   /** Set the backdrop source (fluid board or custom wallpaper). */
-  setBackground(value: 'fluid' | 'wallpaper'): void {
+  setBackground(value: BackgroundSource): void {
     if (value === this.settings.background) return
     this.settings.background = value
     writeBackground(value)
+    // Switching to the picture page with nothing chosen would show a bare
+    // backdrop with no explanation; open on the first bundled wallpaper instead.
+    if (value === 'image' && this.settings.wallpaper === '') {
+      const first = BUILTIN_WALLPAPERS[0]
+      if (first !== undefined) {
+        this.settings.wallpaper = `builtin:${first.id}`
+        writeWallpaper(this.settings.wallpaper)
+        this.releaseImageObjectUrl()
+      }
+    }
     if (this.enabled) this.scheduleApply()
   }
 
-  /** Set the wallpaper image (a data URL; empty clears it) or a large video
-   *  (`idb:<id>` marker whose blob lives in IndexedDB). */
+  /** Point the image backdrop at a marker ('' clears it).
+   *
+   *  Switching images never touches stored blobs: a user image may still be in
+   *  the list, and deleting a blob the list still points at would leave a card
+   *  that renders as a blank square. Deletion happens only in
+   *  {@link removeCustomImages}. */
   setWallpaper(value: string): void {
-    const previous = this.settings.wallpaper
+    if (value === this.settings.wallpaper) return
     this.settings.wallpaper = value
     writeWallpaper(value)
-    if (previous.startsWith('idb:') && value !== previous) {
-      void deleteVideoBlob(previous.slice(4))
-    }
-    // A remembered file handle is a standing read grant on a file outside the
-    // app. Drop it together with the wallpaper it was picked for — otherwise
-    // deleting the wallpaper leaves the grant behind, invisible to the user.
-    if (previous.startsWith('fsa:') && value !== previous) {
-      void deleteVideoHandle()
-    }
-    if (!value.startsWith('idb:') && this.videoObjectUrl !== undefined) {
-      URL.revokeObjectURL(this.videoObjectUrl)
+    this.releaseImageObjectUrl()
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Point the video backdrop at a marker ('' clears it). Same rule as
+   *  {@link setWallpaper}: switching never deletes the blob behind it. */
+  setVideo(value: string): void {
+    if (value === this.settings.video) return
+    this.settings.video = value
+    writeVideo(value)
+    if (this.videoBlobId !== undefined && !value.startsWith('idb:')) {
+      // The <video> is about to unmount; drop the object URL with it so a long
+      // session does not leak one blob URL per switch.
+      if (this.videoObjectUrl !== undefined) URL.revokeObjectURL(this.videoObjectUrl)
       this.videoObjectUrl = undefined
       this.videoBlobId = undefined
     }
     if (this.enabled) this.scheduleApply()
+  }
+
+  /* ---------------------------------------------------- user wallpaper CRUD */
+
+  /**
+   * Import one picture into the user's wallpaper list and make it current.
+   *
+   * The picture arrives as a data URL because the picker already downscales it;
+   * it is immediately turned back into a Blob so the bytes land in IndexedDB
+   * and never in the 5MB localStorage quota.
+   */
+  async addCustomImage(dataUrl: string): Promise<boolean> {
+    let blob: Blob
+    try {
+      blob = await (await fetch(dataUrl)).blob()
+    } catch {
+      return false
+    }
+    const marker = await saveImageBlob(blob)
+    if (marker === '') return false
+    this.settings.customImages = [...this.settings.customImages, marker]
+    writeMarkerList(CUSTOM_IMAGES_KEY, this.settings.customImages)
+    this.setWallpaper(marker)
+    return true
+  }
+
+  /** Delete the given user images (bundled ones are constants and never listed). */
+  removeCustomImages(markers: string[]): void {
+    const drop = new Set(markers)
+    if (drop.size === 0) return
+    for (const marker of drop) {
+      if (marker.startsWith('img:')) void deleteImageBlob(marker.slice(4))
+    }
+    this.settings.customImages = this.settings.customImages.filter(item => !drop.has(item))
+    writeMarkerList(CUSTOM_IMAGES_KEY, this.settings.customImages)
+    if (drop.has(this.settings.wallpaper)) {
+      // Fall back to the first bundled wallpaper so the backdrop never ends up
+      // empty just because the active picture was the one deleted.
+      this.setWallpaper(BUILTIN_WALLPAPERS[0]?.id !== undefined ? `builtin:${BUILTIN_WALLPAPERS[0].id}` : '')
+    }
+  }
+
+  /**
+   * Import one video, capture its first frame as a cover, list it and make it
+   * current. Capped at three: each clip is tens of megabytes in IndexedDB and
+   * the grid is three columns wide.
+   */
+  async addCustomVideo(file: Blob): Promise<'ok' | 'full' | 'failed'> {
+    if (this.settings.customVideos.length >= MAX_CUSTOM_VIDEOS) return 'full'
+    const marker = await saveVideoBlob(file)
+    if (marker === '') return 'failed'
+    const cover = await extractVideoCover(file, COVER_WIDTH, COVER_HEIGHT)
+    if (cover !== null) void saveVideoCover(marker.slice(4), cover)
+    this.settings.customVideos = [...this.settings.customVideos, marker]
+    writeMarkerList(CUSTOM_VIDEOS_KEY, this.settings.customVideos)
+    this.setVideo(marker)
+    return 'ok'
+  }
+
+  /** Delete the given user videos together with their cover frames. */
+  removeCustomVideos(markers: string[]): void {
+    const drop = new Set(markers)
+    if (drop.size === 0) return
+    for (const marker of drop) {
+      if (marker.startsWith('idb:')) {
+        const id = marker.slice(4)
+        void deleteVideoBlob(id)
+        void deleteVideoCover(id)
+      }
+      if (marker.startsWith('fsa:')) void deleteVideoHandle()
+    }
+    this.settings.customVideos = this.settings.customVideos.filter(item => !drop.has(item))
+    writeMarkerList(CUSTOM_VIDEOS_KEY, this.settings.customVideos)
+    if (drop.has(this.settings.video)) this.setVideo('')
+  }
+
+  /** Drop the object URL backing the current user image (safe when absent). */
+  private releaseImageObjectUrl(): void {
+    if (this.imageObjectUrl !== undefined) URL.revokeObjectURL(this.imageObjectUrl)
+    this.imageObjectUrl = undefined
+    this.imageObjectId = undefined
   }
 
   /** Set the particle-whale flag (chat-area center decoration). */
@@ -1732,6 +2007,13 @@ export class AquaLayer {
 
   /** Write the knob-driven CSS variables and mode attributes onto <html>. */
   private applySettings(): void {
+    // The document is the authority on the scheme — re-read it at the top of
+    // every pass instead of trusting the cached flag. An Appearance flip can
+    // land while `this.dark` still holds the previous side (the host may not
+    // fire `theme/change`, and the observer callback is not guaranteed to run
+    // first), which left the WebGL fluid painting the old palette while every
+    // CSS-derived value caught up on its own.
+    this.dark = this.resolveScheme()
     const style = document.documentElement.style
     style.setProperty('--dsh-aqua-blur', `${this.settings.blur}px`)
     // The column sheet is a SINGLE backdrop layer for the whole reading area:
@@ -1915,20 +2197,24 @@ export class AquaLayer {
     const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
     if (ambient !== null) ambient.dataset.background = this.settings.background
     if (ambient !== null) ambient.dataset.critters = this.settings.critters ? 'on' : 'off'
-    // The wallpaper may be an image or a video: images and small videos are
-    // data URLs; large videos are `idb:<id>` markers (blob in IndexedDB);
-    // File System Access videos are `fsa:<name>` markers (the handle lives
-    // in IndexedDB and re-reads the original file).
-    const wallpaper = this.settings.wallpaper
-    const isVideo = wallpaper.startsWith('data:video/') || wallpaper.startsWith('idb:') || wallpaper.startsWith('fsa:')
+    // Three backdrop sources now, each with its own marker namespace:
+    //   image → 'builtin:<id>' (bundled, data URL inside the bundle)
+    //           'img:<id>'     (user picture, blob in IndexedDB)
+    //   video → 'idb:<id>'     (blob in IndexedDB, cover stored beside it)
+    //           'fsa:<name>'   (File System Access handle, re-reads the file)
+    const source = this.settings.background
+    const imageMarker = this.settings.wallpaper
+    const videoMarker = this.settings.video
+    const isVideo = source === 'video' && videoMarker !== ''
+    const isImage = source === 'image' && imageMarker !== ''
     const wallpaperLayer = document.querySelector<HTMLElement>('[data-dsh-aqua-wallpaper-layer]')
     if (wallpaperLayer !== null) {
-      wallpaperLayer.dataset.background = this.settings.background
+      wallpaperLayer.dataset.background = source
       wallpaperLayer.dataset.media = isVideo ? 'video' : 'image'
     }
     // Mirror the wallpaper state onto <html> so the stylesheet can scope
     // video-mode readability rules (bubble plates) without touching the app.
-    const wallpaperOn = this.settings.background === 'wallpaper' && wallpaper !== ''
+    const wallpaperOn = isImage || isVideo
     document.documentElement.toggleAttribute('data-dsh-aqua-wallpaper', wallpaperOn)
     if (wallpaperOn) {
       document.documentElement.setAttribute('data-dsh-aqua-media', isVideo ? 'video' : 'image')
@@ -1937,24 +2223,58 @@ export class AquaLayer {
     }
     const img = document.querySelector<HTMLImageElement>('[data-dsh-aqua-wallpaper-img]')
     if (img !== null) {
-      if (this.settings.background === 'wallpaper' && wallpaper !== '' && !isVideo) {
-        img.src = wallpaper
+      if (isImage) {
+        const bundled = builtinWallpaperUrl(imageMarker)
+        if (bundled !== '') {
+          // Bundled: the data URL is already in memory, paint it synchronously.
+          this.releaseImageObjectUrl()
+          if (img.getAttribute('src') !== bundled) img.src = bundled
+        } else if (imageMarker.startsWith('img:')) {
+          const id = imageMarker.slice(4)
+          if (this.imageObjectId === id && this.imageObjectUrl !== undefined) {
+            if (img.getAttribute('src') !== this.imageObjectUrl) img.src = this.imageObjectUrl
+          } else {
+            void loadImageBlob(id).then((blob) => {
+              if (blob === null) return
+              if (this.settings.wallpaper !== imageMarker) return // stale load
+              // Page switched while the blob was being read: don't paint a
+              // picture over the fluid board or the film.
+              if (this.settings.background !== 'image') return
+              const url = URL.createObjectURL(blob)
+              this.releaseImageObjectUrl()
+              this.imageObjectUrl = url
+              this.imageObjectId = id
+              img.src = url
+            })
+          }
+        } else if (imageMarker.startsWith('data:')) {
+          // A pre-v3 data URL that the migration could not move (quota/IDB off).
+          if (img.getAttribute('src') !== imageMarker) img.src = imageMarker
+        } else {
+          img.removeAttribute('src')
+        }
       } else {
         img.removeAttribute('src')
       }
     }
     const video = document.querySelector<HTMLVideoElement>('[data-dsh-aqua-wallpaper-video]')
     if (video !== null) {
-      if (this.settings.background === 'wallpaper' && isVideo) {
-        if (wallpaper.startsWith('idb:')) {
-          const id = wallpaper.slice(4)
-          if (this.videoBlobId === id && this.videoObjectUrl !== undefined) {
+      if (source === 'video' && isVideo) {
+        if (videoMarker.startsWith('idb:')) {
+          const id = videoMarker.slice(4)
+          // "Mounted" means the element still HOLDS our blob URL. Leaving the
+          // video page clears `src`, so trusting the cached id alone would skip
+          // re-attaching and the film would never come back.
+          if (this.videoBlobId === id && this.videoObjectUrl !== undefined
+            && video.getAttribute('src') === this.videoObjectUrl) {
             // Already mounted — never reload/revoke on repeated applySettings
             // runs (knob tweaks would otherwise restart the video).
           } else {
             void loadVideoBlob(id).then((blob) => {
               if (blob === null) return
-              if (this.settings.wallpaper !== wallpaper) return // stale load
+              if (this.settings.video !== videoMarker) return // stale load
+              // The user may have switched pages while the blob was decoding.
+              if (this.settings.background !== 'video') return
               const url = URL.createObjectURL(blob)
               if (this.videoObjectUrl !== undefined) URL.revokeObjectURL(this.videoObjectUrl)
               this.videoObjectUrl = url
@@ -1963,13 +2283,15 @@ export class AquaLayer {
               this.configureWallpaperVideo(video)
             })
           }
-        } else if (wallpaper.startsWith('fsa:')) {
-          if (this.videoBlobId === wallpaper && this.videoObjectUrl !== undefined) {
+        } else if (videoMarker.startsWith('fsa:')) {
+          if (this.videoBlobId === videoMarker && this.videoObjectUrl !== undefined
+            && video.getAttribute('src') === this.videoObjectUrl) {
             // Already mounted — knob tweaks must not reload the file.
           } else {
             void loadVideoHandle().then(async (handle) => {
               if (handle === null) return
-              if (this.settings.wallpaper !== wallpaper) return // stale load
+              if (this.settings.video !== videoMarker) return // stale load
+              if (this.settings.background !== 'video') return // page switched mid-read
               try {
                 // The browser remembers the file authorization; only a live
                 // grant lets us re-read the original file automatically.
@@ -1979,7 +2301,7 @@ export class AquaLayer {
                 const url = URL.createObjectURL(file)
                 if (this.videoObjectUrl !== undefined) URL.revokeObjectURL(this.videoObjectUrl)
                 this.videoObjectUrl = url
-                this.videoBlobId = wallpaper
+                this.videoBlobId = videoMarker
                 video.setAttribute('src', url)
                 this.configureWallpaperVideo(video)
               } catch {
@@ -1987,16 +2309,33 @@ export class AquaLayer {
               }
             })
           }
-        } else if (video.getAttribute('src') !== wallpaper) {
-          video.setAttribute('src', wallpaper)
+        } else if (video.getAttribute('src') !== videoMarker) {
+          // Legacy `data:video/…` value that the migration left in place.
+          video.setAttribute('src', videoMarker)
           this.configureWallpaperVideo(video)
         }
       } else {
         video.pause()
         video.removeAttribute('src')
         video.load()
+        // Detach the blob URL together with the element. Holding it pinned tens
+        // of megabytes per switched-away clip AND left `videoBlobId` set, which
+        // is what made a return to the video page hit the "already mounted"
+        // branch with an empty `src`.
+        if (this.videoObjectUrl !== undefined) {
+          URL.revokeObjectURL(this.videoObjectUrl)
+          this.videoObjectUrl = undefined
+          this.videoBlobId = undefined
+        }
       }
     }
+
+    // Keep the WebGL board on the same side as the chrome. This pass already
+    // runs for every settings change (and for every observer / theme event via
+    // scheduleApply), so a missed Appearance notification is corrected on the
+    // very next pass instead of waiting for a knob drag to force a palette
+    // refresh. Idempotent: setParams only swaps the parameter object.
+    this.applyFluidPalettes()
   }
 
   /** The wallpaper plays as a plain <video> element (the browser's own
@@ -2180,6 +2519,7 @@ export class AquaLayer {
     removePageFades()
     this.edgeMetrics?.dispose()
     this.edgeMetrics = undefined
+    this.releaseImageObjectUrl()
     this.seamDisposer?.()
     this.seamDisposer = undefined
     // The click-hold shim is behaviour, not paint — release it with the layer
@@ -2249,6 +2589,11 @@ export class AquaLayer {
   }
 
   private applyFluidPalettes(): void {
+    // Every caller (theme/change, the DOM observer, storage sync) may arrive
+    // BEFORE the cached flag catches up, so resolve from the document again
+    // rather than trusting `this.dark`. Measured: the shader itself repaints
+    // correctly the moment `setParams` runs — the stale flag was the whole bug.
+    this.dark = this.resolveScheme()
     this.mainFluid?.setParams(this.fluidParams())
   }
 
