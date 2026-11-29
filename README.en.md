@@ -30,23 +30,23 @@ Published under the `dsh-plugin` topic, so it shows up on the [dsh-plugin commun
 | Base of this fork | upstream **v1.3.0** sources |
 | Maintained by | **ZHUBAI0528** — [repository](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | This package | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
-| Version | **2.0.5** |
+| Version | **2.0.8** |
 | **DSH support** | **>=0.2.1-0 <0.3.0** |
 | License | **AGPL-3.0** (inherited from upstream `LICENSE`; original copyright and licence notice retained verbatim) |
 
 Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI and desktop app. The floating header, composer and stats line, and the trajectory view become panes of frosted glass, while the main column can sit on the living fluid board or on your own wallpaper (image or video); the sidebar keeps its stock look. Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
 
-![](assets/1.png)
+![](assets/preview-1.png)
 
-![](assets/2.png)
+![](assets/preview-2.png)
 
-![](assets/3.png)
+![](assets/preview-3.png)
 
-![](assets/4.png)
+![](assets/preview-4.png)
 
 ## Differences from upstream v1.3.0
 
-| Item | Upstream v1.3.0 | This package v2.0.5 |
+| Item | Upstream v1.3.0 | This package v2.0.8 |
 |---|---|---|
 | Layout modes | **Mica + Compatibility**, switchable | **Mica only** — compatibility mode and its selector are removed (tokens and styles too) |
 | Edge blur bands | 5px gradient blur bands at the top/bottom (an upstream feature) | **Removed** — they read as an extra gradient wash over the page edges; readability is carried by the column veil instead (the 13px edge fade stays) |
@@ -67,8 +67,9 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 - **Theme control panel**: one page collects every knob — colours, wallpaper, opacity, blur and decor
 - **No 3D tilt on the composer**: the 3D effect is gone — it interfered with text rendering
 - **Swappable faces**: body, code and explanatory copy each get their own picker with system / open-source / free-for-commercial presets, plus local `.ttf`, `.otf`, `.woff` and `.woff2` imports (≤ 24 MB each, kept in IndexedDB so they survive reinstalls)
-- **Sizes and weights**: three sizes (body / code / terminal), body and heading weights, and the explanatory face / weight / strength, each adjustable on its own; weight sliders label every discrete stop
-- **Free backdrop**: the living fluid board (hue and depth adjustable) or your own wallpaper — images and video both supported; wallpapers have their own blur and frost, video adds a brightness knob
+- **Six weights that actually differ**: a subsetted variable face, `Aqua Sans SC` (100–900 axis, GB2312 coverage), is embedded, so 400 / 500 / 600 / 700 are visibly distinct instead of collapsing into "bold / not bold"
+- **Sizes and weights**: three sizes (body / code / terminal), body and heading weights, and the explanatory face / weight / strength, each adjustable on its own; every ↺ resets only its own knob
+- **Three backdrops**: fluid / image / video tabs, with wallpapers shown as a grid — six built-in presets (not deletable) plus your own images, multi-select batch delete included; up to three videos, each with an auto-captured cover frame
 - **Desktop scheme following**: tracks the desktop app's light/dark switch and re-tunes the palette, glow and brightness direction on its own
 - **Background brightness**: follows the resolved scheme — dark 0–50 darkens, light 50–100 brightens, 50 is unchanged
 - **Two conversation blurs**: one for an open session record, one for pages opened from the left menu; the sidebar's state picks between them
@@ -79,6 +80,8 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 - **Hover effects → cursor glow**: a highlight that follows the pointer
 - **Glossy "Harness" badge**: dark mode swaps the sidebar wordmark for the official nameplate pill
 - **Edge fade**: a 13px fade so content melts into the viewport edges
+- **One visual language**: the main tab strip, backdrop sub-tabs, the three appearance chips, toggles, all 17 reset buttons and the import/delete buttons share the same glass pill (specular highlight + jelly bounce); sliders became a gradient glowing track with a tip light
+- **Neutral ink**: both light and dark default text colours moved from deep-sea blue to a neutral grey ramp, so the UI no longer reads blue
 - One switch: off restores the stock UI exactly and removes every effect
 
 ## Installation
@@ -110,7 +113,7 @@ Options:
 | Flag | Meaning |
 |---|---|
 | `-Profile desktop` | target profile (default `web`) |
-| `-Version v2.0.5` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
+| `-Version v2.0.8` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
 | `-DshHome <path>` | DSH home (default `%USERPROFILE%\.dsh`) |
 | `-Link` | **development only**, see below |
 
@@ -296,6 +299,12 @@ npm run watch       # watch build
 ```
 
 Before publishing, inspect the tarball with `powershell -ExecutionPolicy Bypass -File .\publish.ps1 -DryRun`; drop `-DryRun` to publish for real.
+
+## Community
+
+QQ group for the Aqua theme and DSH in general — group ID **239309762**. Bring bugs, colour ideas, or just compare settings with everyone else.
+
+![QQ group QR code · group 239309762](assets/qq-group.jpg)
 
 ## Licence
 

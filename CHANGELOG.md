@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.0.8 (2026-11-30)
+
+本轮把「看着有、其实没生效」的地方一次性补上：字体字重、壁纸管理、面板皮肤、默认字色。
+改动横跨字体、存储、渲染、样式四层，所以是 2.0.6 以来的一个大版本步进。
+
+### 为什么跳过 2.0.7
+
+2.0.7 只作为本机迭代号存在过（未打 tag、未发 npm、市场无此版本）。这一轮的四块改动互相咬合：
+字体子集化改了 `fonts.css` 与 `FONT_STACK`，壁纸三态改了 `settings-store` 的字段与 IndexedDB
+结构，面板皮肤与 token 又同时依赖前两者渲染出来的层级。若拆成 2.0.7 / 2.0.8 两次发，
+用户会拿到「字重已经正常、壁纸切换还在重叠」或「壁纸好了、按钮还是宿主蓝」的中间态，
+而这两个中间态各自都要写一份升级说明。合并为一个版本，对市场和用户都更清楚。
+
+### 新增
+
+- **字重真的分六档**：内嵌子集化可变字体 `Aqua Sans SC`（Noto Sans SC VF，wght 100–900，
+  GB2312 全字 + 符号 + ASCII，7562 字符 / woff2 1.86 MB，base64 内联）。
+  此前 `FONT_STACK` 首位的 Space Grotesk 只有拉丁字形，中文回落到 `msyh.ttc`(400) /
+  `msyhbd.ttc`(700) 两份独立字面，没有 500/600，浏览器把 500 吸附到 400、600 吸附到 700，
+  所以看起来只有「加粗 / 不加粗」。生僻字（超出 GB2312）仍回落系统字体。
+- **背景拆成三态：流体 / 图片 / 视频**，各自有独立参数（`wallpaperBlur`、`videoBlur` 不再互串）。
+  设置里只存短标记（`builtin:<id>` / `img:<id>` / `idb:<id>`），图片与视频本体进 IndexedDB。
+- **壁纸列表**：6 张预置壁纸（转 WebP、最长边 1280、保持原比例）带「预置」角标且不可删；
+  自定义图排在后面，三列正方形栅格，容器窄于 276px 自动降两列。
+- **批量删除**：红色删除按钮进入选择态 → 勾选（全选只覆盖自定义项）→ 未勾选置灰 →
+  原生确认框提示「将删除 N 项」。
+- **视频壁纸**：最多 3 条，离屏 `<video>` seek 0.1s 截首帧做封面（320×180 / JPEG 0.72）。
+- **外观切换与分类标签统一为玻璃胶囊**：镜面渐变、700 字重、`scale(1.012)`、果冻弹动；
+  分类标签条紧挨成一条（只有组的两端有圆角，中间直角并用 `-1px` 吃掉重复亮边）。
+- **背景子标签条**吸附在主标签条下方，设置项整体上移 4px。
+- **参数条重做**：原生 `accent-color` 平涂改为自定义 track —— 6px 渐变发光进度条
+  （浅 `#43d7e8 → #8b8bf5` / 深 `#38d6e8 → #9aa0ff`）+ 16px 玻璃球 thumb + 末端光点；
+  22 个 Knob 共用一条样式，一处改动全部生效。
+- **17 个还原按钮改为单项还原**：此前 6 个 ↺ 共用组还原函数，点正文字重会连带清掉标题字重，
+  点说明字体四项全清。
+
+### 改进
+
+- **浅色与深色默认字色去蓝**：`AQUA_TOKEN_OVERRIDES` 的墨色从「深海冷白蓝」改为中性灰阶，
+  蓝偏移从 43/58/57/46（浅）与 18/45/50/52（深）降到 3–6。侧边栏、顶栏、正文、设置页同时生效。
+  深色底 `#0C121B` 系与 `label-primary-bluish` 语义蓝保留未动。
+- **深色模式按钮文字改纯白**：此前只覆盖了 `background`，文字继续吃宿主的
+  `label-secondary`（深色偏冷蓝）。删除按钮的红色 hover 被一起修掉。
+- **面板按钮统一为玻璃胶囊**：`.resetBtn` / `.textBtn` / `.importBtn` / `.fontPickerTrigger` /
+  `.fontRestoreAll` / `.fontDelete` 统一 9px 圆角、无边框、`--dsh-aqua-rim` 亮边。
+- **壁纸备注挪到小标题右侧**：窄面板走省略号，按钮始终完整靠右。
+- 删除死代码 `.pickButton` / `.deleteButton` 与失效的 `aqua.appearanceHint` 文案。
+
+### 修复
+
+- **图片壁纸与流体同时可见**：`aqua.css` 的互斥规则还在判旧值 `data-background='wallpaper'`，
+  三值化后永不匹配，流体画布在任何页都不隐藏。改为 `:not([data-background='fluid'])` 白名单。
+- **视频切走再切回不显示**：`applySettings` 的 else 分支只 pause + 清 `src`，没清
+  `videoBlobId` / `videoObjectUrl`，切回时命中「Already mounted」直接跳过重挂；同时每次切走
+  泄漏一个几十 MB 的 blob URL。已补 revoke 与字段归零，并给异步回调加切页竞态判断。
+- **流体切深浅色不刷新**（要拖一下色相才变）：`this.dark` 是缓存值，只在 mount /
+  `theme/change` / observer 回调里更新，宿主切外观时可能不派发事件。改为 `applySettings()` 与
+  `applyFluidPalettes()` 开头都 `resolveScheme()`，末尾补一次 `applyFluidPalettes()`。
+- **浅色下整块白色方框挡住流体**：宿主给 `<section>` 刷 surface 底色，背景页只有一个分组可见时
+  `grid` 折叠空轨道、该分组拉满整行，底色铺成一块白板。`.group` / `.subGroup` / `.controls`
+  统一 `background: transparent !important`。
+- **滑块顶出面板约 90px**：上一轮重写 `.slider` 漏了 `min-width: 0`，range 有约 129px 固有宽度。
+- **果冻动效一直是死的**：CSS Modules 会把 `animation-name` 哈希化，而 `@keyframes` 定义在
+  全局 `aqua.css` 里，引用名对不上（`getComputedStyle().animationName` 为
+  `UTOgDW_dsh-aqua-jelly`，产物里只有 `dsh-aqua-jelly`）。在各自 module.css 内重新声明一份，
+  侧边栏选中与开关的弹动从 2.0.5 起实际都没跑过。
+- **主题关闭时顶部开关近乎隐形**：关掉后 `data-dsh-aqua` 被移除，`--dsh-aqua-frost` /
+  `--dsh-aqua-rim` 全部失效，30% 白胶囊落在纯白 `bg-base` 上。补 `html:not([data-dsh-aqua])`
+  分支交还宿主 token。
+
+### 升级注意
+
+- 旧数据自动迁移：`background === 'wallpaper'` 的 data URL 会转 Blob 搬进 IndexedDB，
+  写 `dsh.ui-aqua.migrated-v3` 防重跑；`wallpaper-store` 的 DB 版本 v1 → v2（新增 `images` store）。
+- 产物体积从约 412 KB 增至约 3.4 MB（字体 2.5 MB + 6 张内置壁纸 0.42 MB）。实测样式注入解析
+  20.5 ms、首次布局 5.1 ms，可忽略。
+
 ## 2.0.6 (2026-11-13)
 
 两件事：把中英文 README 的位置调过来（中文成为默认），以及修掉「插件页开关点不动」
