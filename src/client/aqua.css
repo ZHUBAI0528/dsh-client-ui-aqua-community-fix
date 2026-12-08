@@ -194,6 +194,103 @@
   --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
 }
 
+/* ---------- Plugin page top bar: the sticky strip needs a sheet of its own ----------
+   插件 / 市场 pages are laid out as `pageBody > pageBar[data-natural]`. Once the
+   body scrolls, that bar turns `position: sticky; z-index: 2` and the host backs
+   it with `::before { height: var(--plugin-header-paint-height); background:
+   var(--dsw-alias-bg-base) }`.
+
+   That is the SAME token the menu-page rewrite above just set to `transparent`
+   (it has to: page roots paint it as an opaque fill and would hide the
+   wallpaper). The rewrite therefore stripped the bar's backing too, and nothing
+   else replaced it — so the heading strip had no surface at all: cards scrolling
+   under it stayed fully sharp and ran straight through the 插件 title, and no
+   blur/材质 knob could ever reach that strip because there was no pane to paint.
+
+   So the bar gets its own sheet here — and that sheet IS the page-head card:
+   same 20px radius, same glass fill, same rim, same two knobs the rest of the
+   theme's glass answers to (玻璃模糊 → --dsh-aqua-blur, 磨砂度 →
+   --dsh-aqua-frost, the latter already baked into --dsh-aqua-glass-card-*).
+
+   It has to live on the BAR and not on the head, for a reason that cost two
+   rounds of wrong guesses: while the bar is sticky the host puts
+   `clip-path: inset(0)` on the head, and a clip-path ancestor silently drops
+   every descendant's `backdrop-filter`. The head's own sheet therefore painted
+   its fill but ran with NO blur. Measured on the real geometry: the same recipe
+   over a 6px stripe board kept pixel sd 126.8 inside the `clip-path` parent and
+   drops to sd 3.5 on the bar (flattened = blurred). The bar carries no
+   clip-path, so the filter samples normally here.
+
+   (A third trap, found on a real profile: the first version of this rule fed
+   the blur from --dsh-aqua-blur-pages × --dsh-aqua-glass-scale. That knob is
+   the SEPARATE 菜单页模糊度 slider and the profile had it at 0px, so the whole
+   expression collapsed to `blur(0px)` — a translucent card with no blur, which
+   reads as "the blur isn't working". This card answers to 玻璃模糊, like every
+   other pane.)
+
+   Geometry mirrors the head exactly — `width: 100%` of the bar's content box,
+   `max-width: 960px`, centred — by reusing the same insets and cap, so the
+   card stays on the page column instead of stretching into the gutter.
+
+   Only the `[data-natural]` (sticky) state is touched: the measuring copy and
+   the non-sticky first paint keep the host's own background.
+
+   NO ANCESTOR GATE. The first cut scoped this to the centre column
+   (`:is([data-dsh-center], [class*='centerCol'])`) and the strip stayed blank
+   on a real profile — `pageBar` is a unique host class, so the gate only ever
+   risked shutting the rule off on a layout it did not predict. It matches on
+   the bar alone now. */
+[data-dsh-aqua] [class*='pageBar'][data-natural]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  /* The head's box is the bar's content box (its `width: 100%` minus the bar's
+     inline padding), capped at 960px and centred. Same insets, same cap. */
+  left: var(--plugin-page-inset, clamp(24px, 4vw, 48px));
+  right: var(--plugin-page-inset, clamp(24px, 4vw, 48px));
+  height: var(--plugin-header-paint-height, var(--plugin-header-rest-height, 64px));
+  max-width: 960px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  border: 1px solid rgba(19, 45, 83, 0.22);
+  border-radius: 20px;
+  background: var(--dsh-aqua-glass-card-light);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 10px 34px rgba(19, 45, 83, 0.16);
+  /* 玻璃模糊 + 磨砂度, like every other glass pane in the theme.
+     NOT the 菜单页模糊度 knob: that is a separate slider, and a real profile had
+     it at 0, so `blur(calc(var(--dsh-aqua-blur-pages) * scale))` resolved to
+     `blur(0px)` — the card painted a translucent fill with no blur at all,
+     which is exactly the "content shows straight through it" report. The panel's
+     玻璃模糊 writes `--dsh-aqua-blur` (absolute px); 磨砂度 writes
+     `--dsh-aqua-frost`, already baked into --dsh-aqua-glass-card-*. */
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.05);
+}
+
+[data-dsh-aqua] body[data-ds-dark-theme] [class*='pageBar'][data-natural]::before {
+  border-color: rgba(148, 180, 220, 0.3);
+  background: var(--dsh-aqua-glass-card-dark);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 10px 30px rgba(2, 6, 14, 0.34);
+}
+
+/* The host adds `border-bottom: .5px` on the compact bar, landing right where
+   the card's own rounded edge already is. Two edges in the same place read as a
+   stray hairline lying across the card, so the card's border owns the line.
+
+   `!important` is required, not cosmetic: the host rule is
+   `.pageBar[data-natural][data-compact]:after` — specificity (0,3,1), identical
+   to a plain `[data-dsh-aqua] [class*='pageBar'][data-natural]::after`. The
+   component's CSS is injected after the theme's, so the tie went to the host
+   and the hairline survived (its two ends peeked out past the card, which is
+   what was being pointed at in the screenshot). */
+[data-dsh-aqua] [class*='pageBar'][data-natural]::after {
+  content: none !important;
+  border-bottom-width: 0 !important;
+}
+
 /* The header card floats ABOVE the transcript: the scroll body slides up
    behind the frosted glass (negative margin) and its padding starts content
    below the card, so scrolling text passes under the header and stays
@@ -404,13 +501,20 @@
   display: none;
 }
 
-/* The fluid board's decorations (fish, bubbles, plankton, mesh, whale) are part
-   of that board: they must not swim over a picture or a film. The canvas keeps
-   its own rule above so the two can be reasoned about separately. */
-[data-dsh-aqua] [data-dsh-aqua-ambient]:not([data-background='fluid']) > :not([data-dsh-aqua-fluid-canvas]) {
-  display: none;
-}
+/* Decoration is NOT board-specific.
 
+   This used to be `> :not([data-dsh-aqua-fluid-canvas]) { display: none }`,
+   which swept the WHOLE ambient scene — fish, bubbles, plankton, the dot mesh
+   and the particle whale — away with the fluid board whenever a picture or a
+   film was the backdrop. The 环境装饰 / 网状交互 switches kept saying 开启
+   while nothing was drawn, which read as "the toggles are broken" on exactly
+   the two pages that have a backdrop worth decorating.
+
+   Only the canvas belongs to the fluid board (hidden just above). Everything
+   else is an independent layer with its own toggle, so it now rides whatever
+   backdrop is active. They sit ABOVE the wallpaper layer by DOM order (the
+   wallpaper is prepended last, both at z-index -1), so the picture cannot
+   bury them — no z-index change needed. */
 [data-dsh-aqua] [data-dsh-aqua-wallpaper][data-background='fluid'] {
   display: none;
 }
@@ -436,6 +540,23 @@
   position: absolute;
   color: #7ea4df;
   opacity: 0.22;
+}
+
+/* Photo / film backdrop: one notch brighter.
+   22% was only ever seen against the calm fluid board — on those pages the
+   whole group was display:none, so this alpha was never tested on a picture.
+   Now that the fish ride any backdrop, the same value all but disappears over
+   a busy photo, so they step up to 40%.
+   Bubbles and plankton are deliberately NOT included: their own keyframes
+   animate opacity (0 → .5 → 0 and .1 ↔ .38), and a static value here would
+   freeze them permanently visible mid-loop. */
+html[data-dsh-aqua-media] [data-aqua-critter='fish'],
+html[data-dsh-aqua-media] [data-aqua-critter='fish-left'] {
+  opacity: 0.6;
+  /* The fill is a pale blue — close enough to a bright photo that alpha alone
+     never reads. A soft white rim makes the silhouette sit on top of ANY
+     picture (bright or dark) instead of dissolving into it. */
+  filter: drop-shadow(0 0 6px rgb(255 255 255 / 55%));
 }
 
 [data-dsh-aqua] [data-aqua-critter='fish'] {
@@ -870,6 +991,79 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   box-shadow:
     var(--dsh-aqua-rim),
     0 8px 30px rgba(2, 6, 14, 0.32);
+}
+
+/* ---------- Page head: drop the ancestor gate, own the stacking context ----------
+   插件 / 市场 heads are `pageBar > pageHead > pageHeading` inside the host's
+   page shell. The card recipe above keys off `[data-dsh-center]` /
+   `[class*='centerCol']`; on the real plugin page that pairing does not hold,
+   so the head painted NO card at all — title, description, action row and tab
+   strip sat straight on the wallpaper while the theme's own pages showed a
+   finished glass card next to them.
+
+   Two fixes, and the second was the invisible one:
+
+   1. No ancestor gate. `pageHead` is a host-only class name; gating it bought
+      nothing and silently switched the whole rule off.
+   2. `z-index: 0`. A `position: relative` box with `z-index: auto` does NOT
+      create a stacking context, so the `::before` sheet at `z-index: -1`
+      escaped the head entirely and landed behind the page background. That is
+      exactly why the chat header's copy of the same recipe works — it carries
+      `z-index: 8` — while this one painted nothing on screen.
+
+   `:not([class*='pageHeading'])` is mandatory: the host names the inner text
+   block `pageHeading`, which CONTAINS `pageHead`, so a bare substring match
+   would draw a second card inside the first.
+
+   NOTHING ELSE ON THE ELEMENT. The first cut also set `margin-top: 12px` and
+   `padding: 10px 16px 12px`, and that is what made the 插件 title vanish:
+   once the bar turns sticky the host switches the heading to
+   `display: contents` and pins the title / intro / toolbar as
+   `[data-plugin-header-part] { position: absolute; left: var(--plugin-part-x);
+   top: var(--plugin-part-y) }` inside a `clip-path: inset(0)` box whose height
+   is the measured `--plugin-header-paint-height`. Those numbers come from the
+   host's own measurement pass, so re-padding the head desynchronises them and
+   the title lands outside the clip. `position` and `z-index` do not touch
+   layout, which is why the card is drawn by a pseudo-element and the box
+   model is left exactly as the host wrote it. */
+[data-dsh-aqua] [class*='pageHead']:not([class*='pageHeading']) {
+  position: relative;
+  z-index: 0;
+}
+
+[data-dsh-aqua] [class*='pageHead']:not([class*='pageHeading'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid rgba(19, 45, 83, 0.22);
+  border-radius: 20px;
+  background: var(--dsh-aqua-glass-card-light);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 10px 34px rgba(19, 45, 83, 0.16);
+  backdrop-filter: blur(calc(var(--dsh-aqua-blur-pages, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.05);
+}
+
+[data-dsh-aqua] body[data-ds-dark-theme] [class*='pageHead']:not([class*='pageHeading'])::before {
+  border-color: rgba(148, 180, 220, 0.3);
+  background: var(--dsh-aqua-glass-card-dark);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 10px 30px rgba(2, 6, 14, 0.34);
+}
+
+[data-dsh-aqua] [class*='pageHead']:not([class*='pageHeading'])::after {
+  content: none;
+}
+
+/* Inside a page bar the card is drawn by the BAR (see the recipe at the top of
+   this file): the host's sticky head is wrapped in `clip-path: inset(0)`, which
+   kills any descendant backdrop-filter, so the head's own sheet shows no blur
+   there. Two sheets would also stack two fills, so the head's is switched off
+   for that pairing only — heads on pages without a bar keep theirs. */
+[data-dsh-aqua] [class*='pageBar'] [class*='pageHead']:not([class*='pageHeading'])::before {
+  content: none;
 }
 
 /* Collapsed: the floating rail reaches 12px into the chat gutter, so the

@@ -915,6 +915,7 @@ export class AquaLayer {
         // showing the boot snapshot and the next drag overwrote the host value.
         this.refreshThemeTypography()
         this.whaleHandle?.setDark(this.dark)
+        this.meshHandle?.setDark(this.dark)
         if (this.enabled) {
           this.scheduleApply()
           this.applyFluidPalettes()
@@ -2005,6 +2006,7 @@ export class AquaLayer {
     this.applyFrame = undefined
   }
 
+
   /** Write the knob-driven CSS variables and mode attributes onto <html>. */
   private applySettings(): void {
     // The document is the authority on the scheme — re-read it at the top of
@@ -2215,6 +2217,9 @@ export class AquaLayer {
     // Mirror the wallpaper state onto <html> so the stylesheet can scope
     // video-mode readability rules (bubble plates) without touching the app.
     const wallpaperOn = isImage || isVideo
+    // The grid is drawn at a whisper over the fluid board; on a picture or a
+    // film it competes with real imagery, so it takes a small gain there.
+    this.meshHandle?.setBackdrop(wallpaperOn)
     document.documentElement.toggleAttribute('data-dsh-aqua-wallpaper', wallpaperOn)
     if (wallpaperOn) {
       document.documentElement.setAttribute('data-dsh-aqua-media', isVideo ? 'video' : 'image')
@@ -2425,6 +2430,7 @@ export class AquaLayer {
       if (next === this.dark) return
       this.dark = next
       this.whaleHandle?.setDark(next)
+      this.meshHandle?.setDark(next)
       if (!this.enabled || domOwner !== this) return
       this.scheduleApply()
       this.applyFluidPalettes()
@@ -2469,7 +2475,7 @@ export class AquaLayer {
       if (this.meshHandle !== undefined) return
       const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
       if (ambient === null) return
-      this.meshHandle = mountMesh(ambient)
+      this.meshHandle = mountMesh(ambient, this.dark)
     } else {
       this.meshHandle?.dispose()
       this.meshHandle = undefined
