@@ -29,7 +29,7 @@
 | 本包基线 | 上游 **v1.3.0** 源码 |
 | 本包维护 | **ZHUBAI0528** — [仓库](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | 本包 npm 包名 | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
-| 本包版本 | **2.0.9** |
+| 本包版本 | **2.0.10** |
 | **DSH 支持版本** | **>=0.2.1-0 <0.3.0** |
 | 许可 | **AGPL-3.0**（沿用上游 `LICENSE`，原版权与许可声明完整保留） |
 
@@ -45,7 +45,7 @@ Aqua 是一层高自由度的玻璃质感主题，套在 DeepSeek Harness 网页
 
 ## 与上游 v1.3.0 的差异
 
-| 项 | 上游 v1.3.0 | 本包 v2.0.9 |
+| 项 | 上游 v1.3.0 | 本包 v2.0.10 |
 |---|---|---|
 | 布局模式 | **云母 + 兼容** 双模式，可切换 | **仅云母**：兼容模式与其切换入口整体移除（含底层 token 与样式） |
 | 边缘渐变模糊带 | 顶部/底部 5px 渐变模糊带（上游特性） | **已移除**：读取时会被误看成一层额外渐变wash；可读性改由主列 veil 承担（13px 极窄边缘淡出保留） |
@@ -112,7 +112,7 @@ powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest 'https://github.c
 | 参数 | 说明 |
 |---|---|
 | `-Profile desktop` | 目标 profile（默认 `web`） |
-| `-Version v2.0.9` | 固定版本（默认取 npm 上的 `latest`，会先查 registry 再 pin，避免 pnpm 的 `minimumReleaseAge` 让你装到旧版） |
+| `-Version v2.0.10` | 固定版本（默认取 npm 上的 `latest`，会先查 registry 再 pin，避免 pnpm 的 `minimumReleaseAge` 让你装到旧版） |
 | `-DshHome <路径>` | DSH 主目录（默认 `%USERPROFILE%\.dsh`） |
 | `-Link` | **仅开发调试用**，见下 |
 
