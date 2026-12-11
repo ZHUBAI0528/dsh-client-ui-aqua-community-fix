@@ -23,10 +23,16 @@ export interface KnobProps {
    * tells the user the slider is not continuous.
    */
   ticks?: readonly number[]
+  /**
+   * Reset to this knob's default. Bound to a double-click on the track: the
+   * affordance lives in the slider itself, so no extra button has to be
+   * squeezed into the row (and the row keeps the same width as every other one).
+   */
+  onReset?: () => void
 }
 
 /** Render one knob row. */
-export function Knob({ label, value, min, max, step, unit, onChange, ticks }: KnobProps) {
+export function Knob({ label, value, min, max, step, unit, onChange, ticks, onReset }: KnobProps) {
   const clamp = (n: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? n : min))
   // The number box keeps its own draft while it has focus. Writing every
   // keystroke straight through clamped "1" to the minimum before "18" could be
@@ -75,6 +81,11 @@ export function Knob({ label, value, min, max, step, unit, onChange, ticks }: Kn
           step={step}
           value={value}
           onChange={(e) => { onChange(clamp(Number(e.target.value))) }}
+          // Double-click the track = restore this knob's default. The track is
+          // the whole affordance, so the row needs no extra button and keeps
+          // the same width as every other row. Guarded: knobs without a
+          // default simply pass nothing and the handler is a no-op.
+          onDoubleClick={onReset === undefined ? undefined : () => { onReset() }}
         />
         {/* 已完成段末端的亮点，纯装饰：thumb 盖住中心，露出的是一圈光晕 */}
         <span className={css.sliderGlow} aria-hidden="true" />

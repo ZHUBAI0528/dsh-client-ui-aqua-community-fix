@@ -56,6 +56,7 @@ export function apply(ctx: ClientContext): void {
       enabled: layer.getEnabled(),
       blur: s.blur,
       frost: s.frost,
+      glassBrightness: s.glassBrightness,
       fluidHue: s.fluidHue,
       fluidDepth: s.fluidDepth,
       bgBrightnessLight: s.bgBrightnessLight,
@@ -145,6 +146,10 @@ export function apply(ctx: ClientContext): void {
       },
       setFrost: (frost) => {
         layer.setFrost(frost)
+        sync()
+      },
+      setGlassBrightness: (glassBrightness) => {
+        layer.setGlassBrightness(glassBrightness)
         sync()
       },
       setFluidHue: (fluidHue) => {

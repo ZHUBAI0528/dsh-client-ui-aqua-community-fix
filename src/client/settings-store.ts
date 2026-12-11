@@ -17,9 +17,11 @@ export interface AquaRowState {
   fluidHue: number
   /** Fluid depth, 0-100 (continuous). */
   fluidDepth: number
-  /** Background brightness for the light appearance (50 = off, 100 = pure white). */
+  /** Glass brightness, -100..100 (0 = shipped look, <0 dims, >0 brightens). */
+  glassBrightness: number
+  /** Background brightness for the light appearance, -100..100 (0 = off). */
   bgBrightnessLight: number
-  /** Background brightness for the dark appearance (0 = pure black, 50 = off). */
+  /** Background brightness for the dark appearance, -100..100 (0 = off). */
   bgBrightnessDark: number
   /** Resolved palette is dark (brightness knob = darkening half). */
   dark: boolean
@@ -122,6 +124,7 @@ export interface AquaSettingsPayload {
   enabled: boolean
   blur: number
   frost: number
+  glassBrightness: number
   fluidHue: number
   fluidDepth: number
   bgBrightnessLight: number
@@ -204,10 +207,11 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       enabled: true,
       blur: 20,
       frost: 7,
+      glassBrightness: 0,
       fluidHue: 320,
       fluidDepth: 25,
-      bgBrightnessLight: 50,
-      bgBrightnessDark: 50,
+      bgBrightnessLight: 0,
+      bgBrightnessDark: 0,
       dark: false,
       background: 'fluid',
       wallpaper: '',
@@ -272,6 +276,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.enabled = next.enabled
         d.blur = next.blur
         d.frost = next.frost
+        d.glassBrightness = next.glassBrightness
         d.fluidHue = next.fluidHue
         d.fluidDepth = next.fluidDepth
         d.bgBrightnessLight = next.bgBrightnessLight

@@ -22,18 +22,49 @@
    step; the smaller surfaces (stats / bubble / menu / + button) keep their
    own base alphas and only scale by the same frost multiplier. ---------- */
 [data-dsh-aqua] {
+  /* ---------- 玻璃亮度 (glassBrightness, -100..100, 0 = shipped look) ----------
+     Two halves, both written by theme-layer as plain percentages so the sheet
+     never has to test a sign:
+       · --dsh-aqua-glass-dim   压暗：把底色基调往墨色混（0% → 45%）
+       · --dsh-aqua-glass-lift  提亮：抬高填充的不透明度（0% → 30%）
+     右半段落在哪个变量上由外观决定：浅色向右 → lift（提亮），深色向右 → dim（压暗）。
+     分配在 theme-layer 里做（它知道当前是深是浅），CSS 只按拿到的百分比混合。
+     The base tone is mixed once, then every surface blends its own alpha on
+     top of it — so one knob moves card / menu / dialog together instead of
+     four rules drifting apart. */
+  --dsh-aqua-glass-base-light: color-mix(in srgb,
+    rgb(255 255 255) calc(100% - var(--dsh-aqua-glass-dim, 0%)),
+    rgb(11 18 32) var(--dsh-aqua-glass-dim, 0%));
+  --dsh-aqua-glass-base-dark: color-mix(in srgb,
+    rgb(34 38 47) calc(100% - var(--dsh-aqua-glass-dim, 0%)),
+    rgb(4 7 13) var(--dsh-aqua-glass-dim, 0%));
+
   /* FLAT glass: one even tone per scheme (no vertical gradient — a darker
      bottom stop read as a black fade inside the composer). */
-  --dsh-aqua-glass-card-light: color-mix(in srgb, rgb(255 255 255) calc(42% * var(--dsh-aqua-frost, 1)), transparent);
+  --dsh-aqua-glass-card-light: color-mix(in srgb,
+    var(--dsh-aqua-glass-base-light)
+    calc(42% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
   /* Dark glass is a NEUTRAL cool gray, not blue: raising frost to max would
      otherwise reveal the blue base and read as a blue slab in dark mode. */
-  --dsh-aqua-glass-card-dark: color-mix(in srgb, rgb(34 38 47) calc(50% * var(--dsh-aqua-frost, 1)), transparent);
+  --dsh-aqua-glass-card-dark: color-mix(in srgb,
+    var(--dsh-aqua-glass-base-dark)
+    calc(50% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
   /* Popovers float over dense content, so they need a denser fill than the
      cards: the transcript behind a popup must not compete with the menu
      rows. The floor keeps a legible surface at the clear-frost default,
      the frost term lets the material knob thicken it from there. */
-  --dsh-aqua-glass-menu-light: color-mix(in srgb, rgb(255 255 255) calc(var(--dsh-aqua-menu-opacity, 96) * 1%), transparent);
-  --dsh-aqua-glass-menu-dark: color-mix(in srgb, rgb(38 43 54) calc(var(--dsh-aqua-menu-opacity, 96) * 1%), transparent);
+  --dsh-aqua-glass-menu-light: color-mix(in srgb,
+    var(--dsh-aqua-glass-base-light)
+    calc(var(--dsh-aqua-menu-opacity, 96) * 1% + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
+  --dsh-aqua-glass-menu-dark: color-mix(in srgb,
+    color-mix(in srgb,
+      rgb(38 43 54) calc(100% - var(--dsh-aqua-glass-dim, 0%)),
+      rgb(4 7 13) var(--dsh-aqua-glass-dim, 0%))
+    calc(var(--dsh-aqua-menu-opacity, 96) * 1% + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
 
   /* ---------- Edge recipe: a 1px bright rim + refraction ----------
      Every glass pane shares ONE edge recipe instead of a lone top highlight:
@@ -1257,8 +1288,15 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    the surface turns glass. The `body` hop out-ranks the generic `panel`
    surface rules. ---------- */
 [data-dsh-aqua] body [role='dialog'] {
-  background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(50px);
+  /* Fill = a readable floor + the 磨砂度 term + the 玻璃亮度 lift. A modal has
+     to settle what is behind it, so the frost term only *adds* to a floor
+     instead of scaling it: at frost 9% a pure `42% × frost` fill worked out to
+     under 4% and the page underneath showed straight through the dialog. */
+  background: color-mix(in srgb,
+    var(--dsh-aqua-glass-base-light)
+    calc(46% + 22% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
   /* The same edge recipe the panes use: a dialog is a pane of glass too, and
      without it the surface reads as a flat translucent rectangle. The drop
      shadow is restated because box-shadow replaces the host's. */
@@ -1266,16 +1304,22 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme] [role='dialog'] {
-  background: rgba(17, 26, 39, 0.55);
+  background: color-mix(in srgb,
+    var(--dsh-aqua-glass-base-dark)
+    calc(46% + 22% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)),
+    transparent);
   box-shadow: var(--dsh-aqua-rim), 0 28px 64px rgba(0, 4, 10, 0.55);
 }
 
-/* 设置页 is one of the pages the left menu opens, so its frost belongs to the
-   菜单页模糊度 knob — it used to be a hard-coded 50px that no control could
-   reach, which is why the knob looked inert while the page it lives on was
-   open. 1:1 with the knob (0 = clear glass), same as the column it covers. */
+/* 设置页 opens from the left menu, and its blur used to ride 菜单页模糊度
+   (`--dsh-aqua-blur-pages × --dsh-aqua-glass-scale`). A real profile had that
+   knob at 0px, so the whole expression collapsed to `blur(0px)`: the settings
+   sheet drew a translucent fill with NO blur and its content overlapped the
+   page underneath badly enough to be unreadable. It now answers to the
+   玻璃材质 group — 玻璃模糊 1:1, 磨砂度 through the fill above — like every
+   other pane. */
 [data-dsh-aqua] body [role='dialog'][data-shortcut-modal='settings'] {
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur-pages, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.04);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
 }
 
 /* ---------- Sidebar selection: a jelly block, not a filled row ----------

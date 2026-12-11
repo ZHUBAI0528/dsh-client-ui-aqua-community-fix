@@ -314,10 +314,12 @@ export interface AquaSettings {
   fluidHue: number
   /** Fluid depth, 0-100 (0 = deep saturated, 100 = pale light, continuous). */
   fluidDepth: number
-  /** Background brightness, 0-100 (0 = pure black, 50 = transparent, 100 = pure white). */
-  /** Background brightness for the LIGHT appearance (50 = off, 100 = pure white). */
+  /** Glass brightness, -100..100 (0 = shipped look). Direction follows the
+   *  scheme: right = brighter on light, dimmer on dark. */
+  glassBrightness: number
+  /** Background brightness for the LIGHT appearance, -100..100 (0 = off, <0 dims, >0 brightens). */
   bgBrightnessLight: number
-  /** Background brightness for the DARK appearance (0 = pure black, 50 = off). */
+  /** Background brightness for the DARK appearance, -100..100 (0 = off, <0 dims, >0 brightens). */
   bgBrightnessDark: number
   /** Backdrop source: the living fluid board, an image, or a video. */
   background: BackgroundSource
@@ -428,8 +430,9 @@ export interface AquaSettings {
 const SETTINGS_DEFAULTS: AquaSettings = {
   blur: 20,
   frost: 7,
-  bgBrightnessLight: 50,
-  bgBrightnessDark: 50,
+  glassBrightness: 0,
+  bgBrightnessLight: 0,
+  bgBrightnessDark: 0,
   background: 'fluid',
   wallpaper: '',
   video: '',
@@ -496,6 +499,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
 const NUMERIC_KEYS = {
   blur: 'dsh.ui-aqua.blur',
   frost: 'dsh.ui-aqua.frost',
+  glassBrightness: 'dsh.ui-aqua.glassBrightness',
   fluidHue: 'dsh.ui-aqua.fluidHue',
   fluidDepth: 'dsh.ui-aqua.fluidDepth',
   bgBrightnessLight: 'dsh.ui-aqua.bgBrightnessLight',
@@ -532,6 +536,9 @@ const NUMERIC_KEYS = {
   hintOpacityComposer: 'dsh.ui-aqua.hintOComposer',
 } as const
 type NumericKey = keyof typeof NUMERIC_KEYS
+
+/** Marker for the 0-100 → -100..100 background-brightness rescale (runs once). */
+const BG_SCALE_MARKER = 'dsh.ui-aqua.bgBrightnessScale'
 
 /** String knob keys (font family, colors). */
 const STRING_KEYS = {
@@ -592,16 +599,20 @@ const REGION_HINT_FIELDS = {
 
 /** Clamp a numeric knob into its sane range. */
 function clampSetting(key: NumericKey, value: number): number {
-  const max = key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
-    : key === 'bgBrightnessDark' ? 50
-    : key === 'frost' || key === 'wallpaperFrost' || key === 'bgBrightnessLight' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity' ? 100
+  // Symmetric brightness knobs: 0 is the neutral middle, negatives dim and
+  // positives brighten. Both the glass material and the background share the
+  // same -100..100 scale, so the two sliders read identically.
+  const symmetric = key === 'glassBrightness' || key === 'bgBrightnessLight' || key === 'bgBrightnessDark'
+  const max = symmetric ? 100
+    : key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
+    : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity' ? 100
     : key === 'lineHeight' ? 2.5
     : key === 'blurChat' || key === 'blurPages' ? 40
     : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 100
     : key === 'weightBody' || key === 'weightHeading' || key === 'hintWeight' ? 800
     : key.startsWith('weightBody') || key.startsWith('weightHeading') || key.startsWith('hintWeight') ? 800
       : 360
-  const min = key === 'bgBrightnessLight' ? 50
+  const min = symmetric ? -100
     : key === 'lineHeight' ? 1
     : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 40
     : key === 'weightBody' || key === 'weightHeading' || key === 'hintWeight' ? 300
@@ -1103,12 +1114,34 @@ export class AquaLayer {
         }
         localStorage.removeItem('dsh.ui-aqua.bgBrightness')
       }
+      // 背景亮度 moved from 0-100 (middle 50, only the half that fitted the
+      // resolved scheme was offered) to a symmetric -100..100 with 0 in the
+      // middle, so both appearances can dim AND brighten. The mapping is exact
+      // and lossless — 50 → 0, 100 → +100, 0 → -100 — and it runs BEFORE the
+      // settings are read below, guarded by its own marker so it happens once.
+      // Storage keys stay unchanged: the value keeps belonging to the
+      // appearance it was set on, and no other reader has to learn a new name.
+      if (localStorage.getItem(BG_SCALE_MARKER) === null) {
+        for (const key of ['bgBrightnessLight', 'bgBrightnessDark'] as const) {
+          const raw = localStorage.getItem(NUMERIC_KEYS[key])
+          if (raw === null) continue
+          const old = Number(raw)
+          if (Number.isFinite(old)) {
+            // Clamp on the way out too: a hand-edited or long-stale value must
+            // not land outside the knob's range and then get silently re-clamped
+            // into a different reading.
+            localStorage.setItem(NUMERIC_KEYS[key], String(Math.min(100, Math.max(-100, Math.round((old - 50) * 2)))))
+          }
+        }
+        localStorage.setItem(BG_SCALE_MARKER, '2')
+      }
     } catch {
       /* ignore */
     }
     this.settings = {
       blur: readSetting('blur'),
       frost: readSetting('frost'),
+      glassBrightness: readSetting('glassBrightness'),
       fluidHue: readSetting('fluidHue'),
       fluidDepth: readSetting('fluidDepth'),
       bgBrightnessLight: readSetting('bgBrightnessLight'),
@@ -1193,6 +1226,16 @@ export class AquaLayer {
     if (this.enabled) this.scheduleApply()
   }
 
+  /** Set the glass brightness (-100..100, 0 = off). Right brightens on light
+   *  and dims on dark — see applySettings for the mapping. */
+  setGlassBrightness(value: number): void {
+    const next = clampSetting('glassBrightness', value)
+    if (next === this.settings.glassBrightness) return
+    this.settings.glassBrightness = next
+    writeSetting('glassBrightness', next)
+    if (this.enabled) this.scheduleApply()
+  }
+
   /** Set the fluid hue (degrees, continuous). */
   setFluidHue(value: number): void {
     const next = clampSetting('fluidHue', value)
@@ -1214,11 +1257,11 @@ export class AquaLayer {
     if (this.enabled) this.applyFluidPalettes()
   }
 
-  /** Set the background brightness (0-100: 0 = pure black, 50 = transparent, 100 = pure white). */
+  /** Set the background brightness (-100..100: 0 = off, <0 dims, >0 brightens). */
   setBgBrightness(value: number): void {
-    // Each appearance keeps its OWN value: the knob only spans the half that
-    // makes sense for the resolved scheme, so one shared field silently threw
-    // the other half away every time 外观 flipped.
+    // Each appearance keeps its OWN value: the same slider serves both, and one
+    // shared field would silently throw the other side away every time 外观
+    // flipped. Both halves now span the full -100..100 range.
     const key = this.dark ? 'bgBrightnessDark' : 'bgBrightnessLight'
     const next = clampSetting(key, value)
     if (next === this.settings[key]) return
@@ -2046,15 +2089,24 @@ export class AquaLayer {
     // capped at 0.65 so the film never goes fully black).
     style.setProperty('--dsh-aqua-video-blur', `${this.settings.videoBlur}px`)
     style.setProperty('--dsh-aqua-video-dim', String(((100 - this.settings.videoBrightness) / 100) * 0.65))
-    // Background brightness: dark mode darkens (0 = pure black, 50 = off),
-    // light mode brightens (50 = off, 100 = pure white) — the knob's range
-    // and the overlay direction both follow the resolved scheme.
-    const dark = this.dark
-    // Only the half of the scale that belongs to the current scheme is ever
-    // active, so read the matching field instead of a shared one.
-    const brightness = dark ? this.settings.bgBrightnessDark : this.settings.bgBrightnessLight
-    style.setProperty('--dsh-aqua-brightness-black', String(dark ? Math.max(0, (50 - brightness) / 50) : 0))
-    style.setProperty('--dsh-aqua-brightness-white', String(dark ? 0 : Math.max(0, (brightness - 50) / 50)))
+    // 玻璃亮度: 0 = the shipped look, and the DIRECTION is scheme-dependent —
+    // right means "brighter" in the light appearance and "dimmer" in the dark
+    // one, so dragging toward the stronger end always deepens the current look
+    // instead of fighting it. The knob's stored value stays one signed number
+    // (-100..100); only the mapping to dim/lift flips.
+    const glassBrightness = this.settings.glassBrightness
+    const glassDim = this.dark ? Math.max(0, glassBrightness) : Math.max(0, -glassBrightness)
+    const glassLift = this.dark ? Math.max(0, -glassBrightness) : Math.max(0, glassBrightness)
+    style.setProperty('--dsh-aqua-glass-dim', `${(glassDim / 100) * 45}%`)
+    style.setProperty('--dsh-aqua-glass-lift', `${(glassLift / 100) * 30}%`)
+    // 背景亮度: the same symmetric scale AND the same scheme-dependent
+    // direction — right brightens on light, dims on dark. Each appearance keeps
+    // its own value, so flipping 外观 never throws the other side away.
+    const brightness = this.dark ? this.settings.bgBrightnessDark : this.settings.bgBrightnessLight
+    const toBlack = this.dark ? Math.max(0, brightness) : Math.max(0, -brightness)
+    const toWhite = this.dark ? Math.max(0, -brightness) : Math.max(0, brightness)
+    style.setProperty('--dsh-aqua-brightness-black', String(toBlack / 100))
+    style.setProperty('--dsh-aqua-brightness-white', String(toWhite / 100))
     // Chat surface veil: one knob, scheme-split the same way — light mode
     // lays a white glass sheet over the conversation column, dark mode a
     // neutral dark one. 0 = the backdrop shows untouched.

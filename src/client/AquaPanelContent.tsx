@@ -285,6 +285,7 @@ function hasNativeFileSystemAccess(): boolean {
 export interface AquaPanelContentInjected {
   setBlur: (value: number) => void
   setFrost: (value: number) => void
+  setGlassBrightness: (value: number) => void
   setFluidHue: (value: number) => void
   setFluidDepth: (value: number) => void
   setBgBrightness: (value: number) => void
@@ -379,7 +380,7 @@ export type AquaPanelContentComponentProps =
 export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
-    setBlur, setFrost, setFluidHue, setFluidDepth, setBgBrightness,
+    setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
     setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
     setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
@@ -391,6 +392,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
   const blur = useStore(s => s.blur)
   const frost = useStore(s => s.frost)
+  const glassBrightness = useStore(s => s.glassBrightness)
   const fluidHue = useStore(s => s.fluidHue)
   const fluidDepth = useStore(s => s.fluidDepth)
   const bgBrightnessLight = useStore(s => s.bgBrightnessLight)
@@ -491,12 +493,10 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const [openRegionMap, setOpenRegionMap] = useState<Record<string, boolean>>({})
 
 
-  // The brightness knob only ever offers the half that makes sense for the
-  // resolved scheme: dark mode darkens (0-50), light mode brightens (50-100).
-  // Each half is stored separately, so flipping 外观 no longer discards the
-  // other side's value or leaves the knob showing a clamped lie.
-  const bgMin = dark ? 0 : 50
-  const bgMax = dark ? 50 : 100
+  // 背景亮度 uses the same symmetric scale as 玻璃亮度: 0 is the neutral middle,
+  // left dims, right brightens. Both appearances span the whole range, so the
+  // knob no longer swaps halves when 外观 flips — only which stored value it
+  // edits changes.
   const bgBrightness = dark ? bgBrightnessDark : bgBrightnessLight
 
   /* ---------- Typography helpers ---------- */
@@ -675,6 +675,10 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
       >
         <Knob label={t('aqua.blur')} value={blur} min={0} max={40} step={0.5} unit="px" onChange={setBlur} />
         <Knob label={t('aqua.frost')} value={frost} min={0} max={100} step={1} unit="%" onChange={setFrost} />
+        {/* 还原不走按钮：双击滑条轨道把这一项打回 0，走的还是同一条持久化通路，
+            不会碰任何别的设置，行宽也和其它滑条一致。 */}
+        <Knob label={t('aqua.glassBrightness')} value={glassBrightness} min={-100} max={100} step={1} unit="%" onChange={setGlassBrightness} onReset={() => { setGlassBrightness(0) }} />
+        <div className={css.knobHint}>{t('aqua.glassBrightnessHint')}</div>
         {/* 会话区两态模糊度住在【背景】页：它们描述的是背景透出多少，不是材质本身 */}
       </Collapsible>
 
@@ -779,10 +783,9 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           </>
         )}
 
-        <Knob label={t('aqua.bgBrightness')} value={bgBrightness} min={bgMin} max={bgMax} step={1} unit="%" onChange={setBgBrightness} />
-        <div className={css.knobHint}>
-          {t(dark ? 'aqua.bgBrightnessHintDark' : 'aqua.bgBrightnessHintLight')}
-        </div>
+        {/* 背景亮度按外观各存一份，双击还原只清当前这一份（浅色清浅色、深色清深色）。 */}
+        <Knob label={t('aqua.bgBrightness')} value={bgBrightness} min={-100} max={100} step={1} unit="%" onChange={setBgBrightness} onReset={() => { setBgBrightness(0) }} />
+        <div className={css.knobHint}>{t('aqua.bgBrightnessHint')}</div>
 
         {/* 会话区模糊度：按左侧边栏的状态二选一，同一时刻只有一个生效。
             两个旋钮各占一行，注释紧跟在自己那一项下面 — side by side the two
