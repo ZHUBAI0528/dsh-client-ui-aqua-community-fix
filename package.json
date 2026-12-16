@@ -61,18 +61,19 @@
   "scripts": {
     "bundle": "tsdown && node scripts/inline-css.mjs && node scripts/esm2cjs.mjs && node scripts/write-checksums.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "watch": "tsdown --watch",
     "prepublishOnly": "npm run bundle"
   },
   "license": "AGPL-3.0-only",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.1-0 <0.3.0",
-    "@deepseek-ai/dsh-client-runtime": ">=0.1.0-0 <0.3.0",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.1-0 <0.3.0",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.1-0 <0.3.0",
-    "@deepseek-ai/dsh-client-ui-theme": ">=0.2.1-0 <0.3.0",
-    "@deepseek-ai/dsh-invariants": ">=0.1.0-0 <0.3.0",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.1-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-runtime": ">=0.1.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.1-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.1-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-theme": ">=0.2.1-0 <0.4.0-0",
+    "@deepseek-ai/dsh-invariants": ">=0.1.0-0 <0.4.0-0",
     "react": "^18.2.0"
   },
   "devDependencies": {
@@ -86,10 +87,12 @@
     "@testing-library/react": "^16.1.0",
     "@tsdown/css": "0.23.1",
     "@types/react": "~18.3.1",
+    "jsdom": "^26.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "tsdown": "0.23.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   },
   "files": [
     "lib/index.js",
@@ -102,6 +105,6 @@
     "assets"
   ],
   "engines": {
-    "dsh": ">=0.2.1-0 <0.3.0"
+    "dsh": ">=0.2.1-0 <0.4.0-0"
   }
 }

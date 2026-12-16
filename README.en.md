@@ -8,12 +8,12 @@ English | [中文](README.md)
 
 | Item | Value |
 |---|---|
-| **DSH desktop / web** | **the whole 0.2.x line** |
-| Host client packages | `@deepseek-ai/dsh-client-*` **0.2.x** |
-| Declared range | `package.json` → `engines.dsh: ">=0.2.1-0 <0.3.0"` |
-| Declared in metadata | `package.json` → `engines.dsh: ">=0.2.1-rc.2 <0.3.0"` |
+| **DSH desktop / web** | **the whole 0.2.x / 0.3.x line** |
+| Host client packages | `@deepseek-ai/dsh-client-*` **0.2.x / 0.3.x** |
+| Declared range | `package.json` → `engines.dsh: ">=0.2.1-0 <0.4.0-0"` |
+| Verified on | **0.2.1-rc.5** (0.2.x) and **0.3.0-rc.2** (0.3.x), desktop |
 
-**V0.2.1-rc.2 is the version this release is built and verified against** — the theme hooks are read from that host build (page-head markup, composer/dock seams, slot names). These are private client surfaces, so a DSH upgrade can break the look or the mount even though nothing changes here. If you are on another DSH build, treat the theme as unsupported and keep a profile backup.
+The theme hooks it reads (page-head markup, composer/dock seams, slot names) are private client surfaces, so a DSH upgrade can break the look or the mount even though nothing changes here. Both the 0.2.x and 0.3.x lines are verified (0.3.0-rc.2 desktop confirmed working); anything at 0.4 or later should be treated as unsupported until re-checked — keep a profile backup.
 
 ## Topics / community listing
 
@@ -31,7 +31,7 @@ Published under the `dsh-plugin` topic, so it shows up on the [dsh-plugin commun
 | Maintained by | **ZHUBAI0528** — [repository](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | This package | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
 | Version | **2.0.10** |
-| **DSH support** | **>=0.2.1-0 <0.3.0** |
+| **DSH support** | **>=0.2.1-0 <0.4.0-0** |
 | License | **AGPL-3.0** (inherited from upstream `LICENSE`; original copyright and licence notice retained verbatim) |
 
 Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI and desktop app. The floating header, composer and stats line, and the trajectory view become panes of frosted glass, while the main column can sit on the living fluid board or on your own wallpaper (image or video); the sidebar keeps its stock look. Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
