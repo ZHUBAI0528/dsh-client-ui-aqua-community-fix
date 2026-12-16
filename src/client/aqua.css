@@ -170,6 +170,15 @@
   background: transparent !important;
 }
 
+/* The conversation column is the largest pane of the glass composition, so
+   its own outline takes the SAME 20px corner as the sidebar cards instead of
+   the host's square box (only the top-left 16px was rounded for the Windows
+   titlebar). The column clips its content (`overflow: hidden`), so rounding
+   the box rounds the veil + everything inside against the page behind. */
+[data-dsh-aqua] [data-dsh-frame] :is([data-dsh-center], [class*='centerCol']) {
+  border-radius: 20px;
+}
+
 [data-dsh-aqua] :is([data-dsh-center], [class*='centerCol'])::before {
   content: '';
   position: absolute;
@@ -1276,7 +1285,6 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   width: calc(var(--dsh-sidebar-right-panel-width) - 24px);
   border-radius: 20px;
   isolation: isolate;
-  --dsw-alias-bg-base: transparent;
 }
 
 [data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open]::before {
@@ -1304,10 +1312,25 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
     0 8px 30px rgba(2, 6, 14, 0.32);
 }
 
-/* The docked pane's own left hairline belonged to the flush panel edge; the
-   glass card's border now draws that edge, so drop the inner one. */
-[data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-host='dock'][data-dockkit-column='0'] > [data-dockkit-pane] {
+/* Docked panes only (floating panes keep their own bg-layer-2 surface): the
+   host's tab host and the plugins filling it paint `--dsw-alias-bg-base` on
+   their roots, and `--dsw-alias-bg-layer-1/2/3` on their inner cards, headers
+   and lists. Re-declared ON THE PANE so every descendant turns translucent
+   over the glass — same values the menu-page rewrite uses. The pane's own
+   left hairline belonged to the flush panel edge; the glass card's border
+   draws that edge now. */
+[data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-pane] {
+  --dsw-alias-bg-base: transparent;
+  --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
+  --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
+  --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
   border-left-color: transparent;
+}
+
+[data-dsh-float] body[data-ds-dark-theme] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-pane] {
+  --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
+  --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
+  --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
 }
 
 /* ---------- Trajectory view: a glass panel aligned with the header card's
@@ -1620,11 +1643,15 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    black on dark. Click-transparent, so nothing is blocked. ---------- */
 [data-dsh-aqua] [data-dsh-aqua-fade] {
   position: fixed;
-  left: 0;
-  right: 0;
+  /* Inset to the floating cards' 12px gutter and shaped like a pill, so the
+     fade reads as part of the glass composition — full-width edges left a
+     faint square band along the window's top and bottom. */
+  left: 12px;
+  right: 12px;
   height: 13px;
   z-index: 7;
   pointer-events: none;
+  border-radius: 999px;
   backdrop-filter: blur(5px);
   /* Whisper-thin veil: at the clear-frost defaults the fade shows through
      the glass panes, so it must stay barely there (a 0.45 black read as a
@@ -1638,14 +1665,18 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
 [data-dsh-aqua] [data-dsh-aqua-fade='top'] {
   top: 0;
-  -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 100%);
-  mask-image: linear-gradient(180deg, black 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 100%), linear-gradient(90deg, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(180deg, black 0%, transparent 100%), linear-gradient(90deg, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 [data-dsh-aqua] [data-dsh-aqua-fade='bottom'] {
   bottom: 0;
-  -webkit-mask-image: linear-gradient(0deg, black 0%, transparent 100%);
-  mask-image: linear-gradient(0deg, black 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(0deg, black 0%, transparent 100%), linear-gradient(90deg, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(0deg, black 0%, transparent 100%), linear-gradient(90deg, transparent 0, black 28px, black calc(100% - 28px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 /* ---------- Seam blur: the two gutters between the page boundary and the
