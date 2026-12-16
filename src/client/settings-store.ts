@@ -87,6 +87,8 @@ export interface AquaRowState {
   fontText: string
   /** Code-block font stack (mirror of the host theme service). */
   fontCode: string
+  /** Terminal font stack ('' = follow the host). */
+  fontTerminal: string
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -201,6 +203,8 @@ export interface AquaSettingsPayload {
   /* ---------- Typography ---------- */
   fontText: string
   fontCode: string
+  /** Terminal font stack ('' = follow the host). */
+  fontTerminal: string
   fontSizeText: number
   fontSizeCode: number
   fontSizeTerminal: number
@@ -301,6 +305,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       /* Typography defaults */
       fontText: '',
       fontCode: '',
+      fontTerminal: '',
       fontSizeText: 14,
       fontSizeCode: 11,
       fontSizeTerminal: 13,
@@ -385,6 +390,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.videoBrightness = next.videoBrightness
         d.fontText = next.fontText
         d.fontCode = next.fontCode
+        d.fontTerminal = next.fontTerminal
         d.fontSizeText = next.fontSizeText
         d.fontSizeCode = next.fontSizeCode
         d.fontSizeTerminal = next.fontSizeTerminal

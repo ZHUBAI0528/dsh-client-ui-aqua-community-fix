@@ -96,6 +96,7 @@ export function apply(ctx: ClientContext): void {
       // Typography
       fontText: s.fontText,
       fontCode: s.fontCode,
+      fontTerminal: s.fontTerminal,
       fontSizeText: s.fontSizeText,
       fontSizeCode: s.fontSizeCode,
       fontSizeTerminal: s.fontSizeTerminal,
@@ -301,6 +302,10 @@ export function apply(ctx: ClientContext): void {
       },
       setFontCode: (stack) => {
         layer.setFontCode(stack)
+        sync()
+      },
+      setFontTerminal: (stack) => {
+        layer.setFontTerminal(stack)
         sync()
       },
       setFontSizeRole: (role, px) => {

@@ -334,6 +334,8 @@ export interface AquaPanelContentInjected {
   /* ---------- Typography ---------- */
   setFontText: (stack: string) => void
   setFontCode: (stack: string) => void
+  /** Pick the terminal font. */
+  setFontTerminal: (stack: string) => void
   setFontSizeRole: (role: FontRole, px: number) => void
   setLineHeight: (value: number) => void
   setWeightBody: (value: number) => void
@@ -409,7 +411,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
     setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
-    setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
+    setFontText, setFontCode, setFontTerminal, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
@@ -458,6 +460,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const videoBrightness = useStore(s => s.videoBrightness)
   const fontText = useStore(s => s.fontText)
   const fontCode = useStore(s => s.fontCode)
+  const fontTerminal = useStore(s => s.fontTerminal)
   const fontSizeText = useStore(s => s.fontSizeText)
   const fontSizeCode = useStore(s => s.fontSizeCode)
   const fontSizeTerminal = useStore(s => s.fontSizeTerminal)
@@ -915,6 +918,19 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           />
         </div>
         <div className={css.knobHint}>{t('aqua.fontCodeHint')}</div>
+
+        <div className={css.fieldRow}>
+          <FontPicker
+            label={t('aqua.fontTerminal')}
+            value={idOf(codeFontOptions, fontTerminal)}
+            options={pickerOptions(codeFontOptions)}
+            onChange={(id) => { setFontTerminal(stackOf(codeFontOptions, id)) }}
+            onRestore={() => { setFontTerminal('') }}
+            restoreLabel={t('aqua.fontRestoreAll')}
+            deleteLabel={t('aqua.deleteFont')}
+          />
+        </div>
+        <div className={css.knobHint}>{t('aqua.fontTerminalHint')}</div>
 
         {/* 字号 */}
         <div className={css.miniTitle}>{t('aqua.fontSizeText')} / {t('aqua.fontSizeCode')} / {t('aqua.fontSizeTerminal')}</div>

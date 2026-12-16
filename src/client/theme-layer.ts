@@ -427,6 +427,8 @@ export interface AquaSettings {
   fontText: string
   /** Code-block font stack. Empty = the host's own stack. */
   fontCode: string
+  /** Terminal font stack ('' = follow the host's terminal family). */
+  fontTerminal: string
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -538,6 +540,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
      mount; only the three knobs the host does not own are persisted here. */
   fontText: '',
   fontCode: '',
+  fontTerminal: '',
   fontSizeText: FONT_SIZE_SPECS.text.default,
   fontSizeCode: FONT_SIZE_SPECS.code.default,
   fontSizeTerminal: FONT_SIZE_SPECS.terminal.default,
@@ -664,6 +667,7 @@ const STRING_KEYS = {
      "custom".) */
   fontText: 'dsh.ui-aqua.fontText',
   fontCode: 'dsh.ui-aqua.fontCode',
+  fontTerminal: 'dsh.ui-aqua.fontTerminal',
   meshInk: 'dsh.ui-aqua.meshInk',
   whaleInk: 'dsh.ui-aqua.whaleInk',
   critterInk: 'dsh.ui-aqua.critterInk',
@@ -1372,6 +1376,7 @@ export class AquaLayer {
       ...this.readThemeTypography(),
       fontText: readStringSetting('fontText'),
       fontCode: readStringSetting('fontCode'),
+      fontTerminal: readStringSetting('fontTerminal'),
       meshInk: readStringSetting('meshInk'),
       whaleInk: readStringSetting('whaleInk'),
       critterInk: readStringSetting('critterInk'),
@@ -1876,7 +1881,7 @@ export class AquaLayer {
    * @param stack - CSS font-family stack; empty restores the host stack.
    */
   private writeFontRole(role: FontRole, stack: string): void {
-    const key = role === 'text' ? 'fontText' : role === 'code' ? 'fontCode' : undefined
+    const key = role === 'text' ? 'fontText' : role === 'code' ? 'fontCode' : role === 'terminal' ? 'fontTerminal' : undefined
     if (key !== undefined) {
       this.settings[key] = stack
       writeStringSetting(key, stack)
@@ -1911,6 +1916,11 @@ export class AquaLayer {
   /** Pick the code-block font. */
   setFontCode(stack: string): void {
     this.writeFontRole('code', stack)
+  }
+
+  /** Pick the terminal font (the third role the host publishes). */
+  setFontTerminal(stack: string): void {
+    this.writeFontRole('terminal', stack)
   }
 
   /**
