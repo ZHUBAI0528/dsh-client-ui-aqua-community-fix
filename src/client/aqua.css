@@ -1609,12 +1609,19 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
 /* The foot strip is a RECTANGLE, so its square ends sat directly under the
    dock's rounded bottom corners and read as a small dark block at the ends of
-   the band — the one place the shape of the glass and the shape of the band
-   disagree. Pull the ends in far enough to clear those corners: a rounded edge
-   is not a hard cut, so nothing there needs the frost, while the band's top
-   edge — the 1px that actually closes the seam — keeps its full width. */
+   the band — the band's shape and the glass's shape disagreeing.
+
+   Cutting the ends off is NOT the fix: an inset edge is still a straight line
+   meeting a curve, so the cut itself becomes the thing you can see ("the radius
+   does not match the card's"). Giving the band a 24px radius does not work
+   either — it is only ~14px tall, and CSS scales a corner pair down when the
+   two radii on one edge exceed that edge, so it renders at 14px at best.
+
+   So fade the ends out: the band reaches full strength 30px in, just past the
+   corner, and there is no edge left to disagree with the glass. */
 [data-dsh-aqua][data-dsh-float] [data-dsh-aqua-seam='foot'] {
-  clip-path: inset(0 24px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
 }
 
 /* ---------- Keyboard focus and text selection (both schemes). ---------- */
