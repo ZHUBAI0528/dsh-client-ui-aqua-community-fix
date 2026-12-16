@@ -2029,3 +2029,65 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 [data-dsh-aqua][data-dsh-aqua-wallpaper] :is(pre, code, kbd, samp, textarea, input) {
   text-shadow: none;
 }
+
+/* ------------------------------------------------------- native controls
+   The host's own <select> popups were the last system surface in the app: a
+   white plate with square corners. `appearance: base-select` pulls the picker
+   into the page so it takes the same glass recipe as everything else. It sits
+   inside @supports because the property is Chromium-only — an engine without it
+   keeps today's native popup, i.e. nothing regresses. The trigger itself is
+   restyled to stay indistinguishable from the stock control. */
+@supports (appearance: base-select) {
+  [data-dsh-aqua] select,
+  [data-dsh-aqua] select::picker(select) {
+    appearance: base-select;
+  }
+
+  [data-dsh-aqua] select {
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  [data-dsh-aqua] select::picker-icon {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  [data-dsh-aqua] select::picker(select) {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--dsh-aqua-glass-menu-light, #ffffff) 42%, transparent);
+    border-radius: 12px;
+    background: var(--dsh-aqua-glass-menu-light);
+    backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
+    box-shadow: var(--dsh-aqua-rim), 0 18px 48px rgba(2, 6, 14, 0.35);
+  }
+
+  [data-dsh-aqua] body[data-ds-dark-theme] select::picker(select) {
+    border-color: color-mix(in srgb, var(--dsh-aqua-glass-menu-dark, #0c121b) 55%, transparent);
+    background: var(--dsh-aqua-glass-menu-dark);
+    box-shadow: var(--dsh-aqua-rim), 0 18px 48px rgba(0, 0, 0, 0.5);
+  }
+
+  [data-dsh-aqua] select option {
+    border-radius: 8px;
+    padding: 6px 10px;
+  }
+
+  [data-dsh-aqua] select option:hover {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+  }
+
+  [data-dsh-aqua] select option:checked {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+/* Scrollbars: the stock thumb is a solid grey bar in every pane. Tinting it
+   through `scrollbar-color` (an inherited property) makes it read as part of
+   the glass WITHOUT touching the host's 5px width — several surfaces measure
+   their padding against that width. */
+[data-dsh-aqua] {
+  scrollbar-color: color-mix(in srgb, var(--dsw-alias-label-tertiary) 45%, transparent) transparent;
+}
