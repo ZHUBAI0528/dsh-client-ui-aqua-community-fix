@@ -392,11 +392,16 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
   const blur = useStore(s => s.blur)
   const frost = useStore(s => s.frost)
-  const glassBrightness = useStore(s => s.glassBrightness)
+  const glassBrightnessLight = useStore(s => s.glassBrightnessLight)
+  const glassBrightnessDark = useStore(s => s.glassBrightnessDark)
   const fluidHue = useStore(s => s.fluidHue)
   const fluidDepth = useStore(s => s.fluidDepth)
   const bgBrightnessLight = useStore(s => s.bgBrightnessLight)
   const bgBrightnessDark = useStore(s => s.bgBrightnessDark)
+  const bgBrightnessImageLight = useStore(s => s.bgBrightnessImageLight)
+  const bgBrightnessImageDark = useStore(s => s.bgBrightnessImageDark)
+  const bgBrightnessVideoLight = useStore(s => s.bgBrightnessVideoLight)
+  const bgBrightnessVideoDark = useStore(s => s.bgBrightnessVideoDark)
   const dark = useStore(s => s.dark)
   const background = useStore(s => s.background)
   const video = useStore(s => s.video)
@@ -497,7 +502,15 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   // left dims, right brightens. Both appearances span the whole range, so the
   // knob no longer swaps halves when 外观 flips — only which stored value it
   // edits changes.
-  const bgBrightness = dark ? bgBrightnessDark : bgBrightnessLight
+  // Each appearance keeps its own glass-brightness value, and the background
+  // brightness is kept per backdrop source as well — the slider always edits the
+  // slot it is showing.
+  const glassBrightness = dark ? glassBrightnessDark : glassBrightnessLight
+  const bgBrightness = background === 'image'
+    ? (dark ? bgBrightnessImageDark : bgBrightnessImageLight)
+    : background === 'video'
+      ? (dark ? bgBrightnessVideoDark : bgBrightnessVideoLight)
+      : (dark ? bgBrightnessDark : bgBrightnessLight)
 
   /* ---------- Typography helpers ---------- */
 

@@ -17,12 +17,17 @@ export interface AquaRowState {
   fluidHue: number
   /** Fluid depth, 0-100 (continuous). */
   fluidDepth: number
-  /** Glass brightness, -100..100 (0 = shipped look, <0 dims, >0 brightens). */
-  glassBrightness: number
-  /** Background brightness for the light appearance, -100..100 (0 = off). */
+  /** Glass brightness for the light appearance, -100..100 (0 = shipped look). */
+  glassBrightnessLight: number
+  /** Glass brightness for the dark appearance, -100..100 (0 = shipped look). */
+  glassBrightnessDark: number
+  /** Background brightness per backdrop source and appearance, -100..100 (0 = off). */
   bgBrightnessLight: number
-  /** Background brightness for the dark appearance, -100..100 (0 = off). */
   bgBrightnessDark: number
+  bgBrightnessImageLight: number
+  bgBrightnessImageDark: number
+  bgBrightnessVideoLight: number
+  bgBrightnessVideoDark: number
   /** Resolved palette is dark (brightness knob = darkening half). */
   dark: boolean
   /** Backdrop source: fluid board, image wallpaper, or video wallpaper. */
@@ -124,11 +129,16 @@ export interface AquaSettingsPayload {
   enabled: boolean
   blur: number
   frost: number
-  glassBrightness: number
+  glassBrightnessLight: number
+  glassBrightnessDark: number
   fluidHue: number
   fluidDepth: number
   bgBrightnessLight: number
   bgBrightnessDark: number
+  bgBrightnessImageLight: number
+  bgBrightnessImageDark: number
+  bgBrightnessVideoLight: number
+  bgBrightnessVideoDark: number
   dark: boolean
   background: 'fluid' | 'image' | 'video'
   wallpaper: string
@@ -207,11 +217,16 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       enabled: true,
       blur: 20,
       frost: 7,
-      glassBrightness: 0,
+      glassBrightnessLight: 0,
+      glassBrightnessDark: 0,
       fluidHue: 320,
       fluidDepth: 25,
       bgBrightnessLight: 0,
       bgBrightnessDark: 0,
+      bgBrightnessImageLight: 0,
+      bgBrightnessImageDark: 0,
+      bgBrightnessVideoLight: 0,
+      bgBrightnessVideoDark: 0,
       dark: false,
       background: 'fluid',
       wallpaper: '',
@@ -276,11 +291,16 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.enabled = next.enabled
         d.blur = next.blur
         d.frost = next.frost
-        d.glassBrightness = next.glassBrightness
+        d.glassBrightnessLight = next.glassBrightnessLight
+        d.glassBrightnessDark = next.glassBrightnessDark
         d.fluidHue = next.fluidHue
         d.fluidDepth = next.fluidDepth
         d.bgBrightnessLight = next.bgBrightnessLight
         d.bgBrightnessDark = next.bgBrightnessDark
+        d.bgBrightnessImageLight = next.bgBrightnessImageLight
+        d.bgBrightnessImageDark = next.bgBrightnessImageDark
+        d.bgBrightnessVideoLight = next.bgBrightnessVideoLight
+        d.bgBrightnessVideoDark = next.bgBrightnessVideoDark
         d.dark = next.dark
         d.background = next.background
         d.wallpaper = next.wallpaper
