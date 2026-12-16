@@ -30,11 +30,11 @@ Published under the `dsh-plugin` topic, so it shows up on the [dsh-plugin commun
 | Base of this fork | upstream **v1.3.0** sources |
 | Maintained by | **ZHUBAI0528** — [repository](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | This package | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
-| Version | **2.0.10** |
+| Version | **2.3.0** |
 | **DSH support** | **>=0.2.1-0 <0.4.0-0** |
 | License | **AGPL-3.0** (inherited from upstream `LICENSE`; original copyright and licence notice retained verbatim) |
 
-Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI and desktop app. The floating header, composer and stats line, and the trajectory view become panes of frosted glass, while the main column can sit on the living fluid board or on your own wallpaper (image or video); the sidebar keeps its stock look. Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
+Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI and desktop app. The header, composer and stats line, trajectory view, both sidebars and page cards become panes of frosted glass, while the main column can sit on the living fluid board or on your own wallpaper (image or video). Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
 
 ![](assets/preview-1.png)
 
@@ -46,7 +46,7 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 
 ## Differences from upstream v1.3.0
 
-| Item | Upstream v1.3.0 | This package v2.0.10 |
+| Item | Upstream v1.3.0 | This package v2.3.0 |
 |---|---|---|
 | Layout modes | **Mica + Compatibility**, switchable | **Mica only** — compatibility mode and its selector are removed (tokens and styles too) |
 | Edge blur bands | 5px gradient blur bands at the top/bottom (an upstream feature) | **Removed** — they read as an extra gradient wash over the page edges; readability is carried by the column veil instead (the 13px edge fade stays) |
@@ -80,7 +80,10 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 - **Hover effects → cursor glow**: a highlight that follows the pointer
 - **Glossy "Harness" badge**: dark mode swaps the sidebar wordmark for the official nameplate pill
 - **Edge fade**: a 13px fade so content melts into the viewport edges
-- **One visual language**: the main tab strip, backdrop sub-tabs, the three appearance chips, toggles, all 17 reset buttons and the import/delete buttons share the same glass pill (specular highlight + jelly bounce); sliders became a gradient glowing track with a tip light
+- **Two-column settings redesign**: six fixed categories on the left (Appearance / Glass / Backdrop / Typography / Per-region tuning / Decor & motion), independent scroll on the right, fixed "N modified" tip + glass Reset-all at the bottom; selections travel as a liquid glass capsule with backdrop refraction and edge-light flow; scheme, scope and wallpaper grids add/remove columns with width
+- **Adaptive width**: header, composer, stats bar, transcript, settings cards and control columns all scale with the centre column; no clipping in small windows and no narrow strip in fullscreen; the centre glass sheet aligns with the left sidebar card
+- **Blur fixes**: glass blur is independent from menu-page / conversation blur; the centre sheet's blur and veil follow the active route's blur knob; glass and background brightness share one direction (right brightens, left dims)
+- **One visual language**: the main tab strip, backdrop sub-tabs, the three appearance chips, toggles, colour-scheme cards, reset buttons and the import/delete buttons share the same glass pill language; sliders are gradient glowing tracks with a tip light
 - **Neutral ink**: both light and dark default text colours moved from deep-sea blue to a neutral grey ramp, so the UI no longer reads blue
 - One switch: off restores the stock UI exactly and removes every effect
 
@@ -113,7 +116,7 @@ Options:
 | Flag | Meaning |
 |---|---|
 | `-Profile desktop` | target profile (default `web`) |
-| `-Version v2.0.10` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
+| `-Version v2.3.0` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
 | `-DshHome <path>` | DSH home (default `%USERPROFILE%\.dsh`) |
 | `-Link` | **development only**, see below |
 
@@ -166,20 +169,20 @@ then append to `$DSH_HOME/profiles/web/cordis.patch.yml`:
 
 Reload the UI. Aqua is **on by default**; the master switch sits at the top of the **Glass theme** page in the left sidebar (it is its own page, not a tab inside Plugins/Settings).
 
-The panel is a tab strip, one page per tab:
+The panel is a two-column layout: six fixed categories on the left (click to switch, never auto-jumps on scroll) and one scrolling detail pane on the right; a fixed "N modified" tip and glass **Reset all** button sit at the bottom of the nav.
 
-| Tab | Contents |
+| Category | Contents |
 |---|---|
-| `Glass material` | glass blur, frost |
-| `Backdrop` | fluid / wallpaper, hue, colour depth, background brightness, conversation blur, menu page blur, submenu opacity |
-| `Font & size` | face sources, the three sizes, body / heading weights, explanatory weight and strength |
-| `Font colours` | font colour schemes (two colours each, reversed with the appearance), a solid conversation ink, global explanatory colour |
-| `Regions` | per-region weights and explanatory overrides for sidebar / header / conversation / composer, line height, per-region reset |
-| `Decorations` | particle whale, fish, interactive mesh, cursor glow, click keeps submenus open |
+| `Appearance` | Mode (light / dark / system), theme colour schemes (auto-fill grid), what the scheme paints (four columns), conversation ink, explanatory / code / terminal inks |
+| `Glass` | live glass preview, glass blur, frost, glass brightness, conversation blur, menu-page blur, submenu opacity, click keeps submenus open, cursor glow (colour source: fluid hue or scheme accent) |
+| `Backdrop` | source, hue, colour depth, background brightness, wallpaper / video management and blur/brightness, wallpaper text halo |
+| `Typography` | body / code / terminal fonts, sizes and line height, weights, explanatory text (font / weight / strength / colour) |
+| `Per-region tuning` | weights and explanatory overrides for sidebar / header / conversation / composer, line height, per-region reset |
+| `Decor & motion` | particle whale (size / opacity / ink), fish (density / scale / ink), interactive mesh (density / scale / ink) — 13 ink presets like the text colours |
 
-Every glass surface shares one **edge recipe**: a 1px rim light along the outline, a lit corner plus the opposite corner's shade (together they read as glass thickness), and a soft refraction fringe along the top and bottom edges — cool white in light mode, a dimmer rim with a cool blue fringe in dark mode, so the edge never looks like a painted white border.
+Every glass surface shares one **edge recipe**: a 1px rim light along the outline, a lit corner plus the opposite corner's shade, and a soft refraction fringe along the top and bottom edges.
 
-The choice is remembered: leaving the page and coming back — or restarting DSH — lands on the tab you were last on (stored under `dsh.ui-aqua.panelTab`); pick `Backdrop` to go back to the default.
+The category choice is remembered under `dsh.ui-aqua.panelSection` (the old `panelTab` key maps automatically). Switching categories and sidebar items uses the same liquid glass capsule slide with backdrop refraction and an edge-light flow.
 
 > The upstream **Mode** group (Mica / Compatibility) was removed entirely in 2.0.0.
 
@@ -208,16 +211,17 @@ The two wallpaper types expose different knobs: images get **Wallpaper blur** an
 | Conversation blur | all | 0–40 px | 0.5 px | 14 px |
 | Menu page blur | all | 0–40 px | 0.5 px | 14 px |
 | Frost | all | 0–100% | 1% | 7% |
-| Background brightness | all | dark 0–50 / light 50–100 | 1% | 50 |
+| Glass brightness | all | -100–100 (negative dims / positive brightens) | 1% | 0 |
+| Background brightness | all | -100–100 (negative dims / positive brightens) | 1% | 0 |
 | Submenu opacity | all | 0–100% | 1% | 96% |
 
-**Background brightness** narrows its range with the active scheme: dark mode offers 0–50 (0 fades to pure black, 50 unchanged) and light mode offers 50–100 (50 unchanged, 100 brightens to pure white). The other half is unreachable, so a value picked in one scheme stays inert in the other.
+**Glass brightness** and **background brightness** share one direction: **right (positive) brightens, left (negative) dims** in both schemes; each keeps one value per appearance (and background brightness also per backdrop source). Both reset via the row's ↺ button; double-click reset was removed.
 
 **Submenu opacity** is a separate knob because popovers float above body and composer text and need a denser fill than the cards. The chat slab still carries a thin veil (25%, no longer exposed as a knob) — the two blur knobs already decide how much of the backdrop shows through.
 
-The conversation area carries two blur knobs and picks one by the **left sidebar's state**, so only one is ever in force: **Conversation blur** while a session record is open, **Menu page blur** while a page opened from the left menu (settings, plugins, schedules) is on screen. The settings page's own frost follows the latter too, so dragging it there shows the change immediately.
+The conversation area carries two blur knobs and picks one by the **left sidebar's state**, so only one is ever in force: **Conversation blur** while a session record is open, **Menu page blur** while a page opened from the left menu is on screen. The centre sheet's blur and veil follow the active knob too (14 px keeps the original look, 0 px is fully clear).
 
-**Glass blur** also scales that same readable sheet (20 px is the 1.0 baseline, 0 clears it entirely, 40 doubles it). That is not a shortcut: the column carries the only backdrop blur in the chat, and nothing inside it — the header card, the composer, the bubbles — can add a blur of its own, so the material knob has to act on that layer for it to reach them.
+**Glass blur** only drives the glass material and glass panes (cards, sidebars, popups); it no longer multiplies the conversation or menu-page blur, so all three blur knobs are independent.
 
 ### Things to know
 
