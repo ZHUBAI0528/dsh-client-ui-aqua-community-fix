@@ -834,7 +834,8 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
    So the shadow lives on the composer's own box instead — it spans both rows
    whatever their heights are, so no measurement is involved, and it takes the
-   fused outline's radii (24 top, 16 bottom) rather than either half's.
+   fused outline's radii (24 on every corner: card top, dock bottom) rather
+   than either half's.
 
    Bottom inset = the 12px the inputbar keeps below the dock (see the stats-line
    spacing rule); left/right = the composer's own side clearance, which is the
@@ -855,7 +856,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   max-width: var(--dsh-composer-card-max-width);
   margin-inline: auto;
   z-index: -1;
-  border-radius: 24px 24px 16px 16px;
+  /* Every corner of the fused piece is 24px now (card top + dock bottom), so
+     the shadow's outline must be the same 24px rounded rect: a smaller radius
+     here leaves a wedge of shadow outside the glass's bottom arc, which reads
+     as a bright outline along that arc. */
+  border-radius: 24px;
   box-shadow: 0 16px 30px rgba(19, 45, 83, 0.18);
   pointer-events: none;
 }
