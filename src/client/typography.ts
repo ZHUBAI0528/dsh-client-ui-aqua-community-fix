@@ -420,9 +420,27 @@ export function paletteTokens(palette: TextPalette): Record<string, { light: str
     '--dsw-alias-label-tertiary': { light: schemeHint(palette, false), dark: schemeHint(palette, true) },
     '--dsw-alias-label-caption': { light: schemeHint(palette, false), dark: schemeHint(palette, true) },
     '--dsw-alias-link': { light: palette.light.accent, dark: palette.dark.accent },
-    // --dsw-alias-brand-primary is deliberately NOT overridden. It is the
-    // product's accent (buttons, selection, and the sidebar's group headings),
-    // so tinting it re-coloured chrome that must stay on-brand — the sidebar
-    // "工作区" heading was the visible casualty.
+
+    // Widen the reach. "A scheme barely moves anything" turned out to be a
+    // COVERAGE problem, not a contrast one: these five label tokens only paint
+    // prose, while the sidebar's selected row, its accent bar, inline code and
+    // the emphasis ink are each painted by their own token. Only ink and accent
+    // surfaces are added here — the plate fills ride the base override map, and
+    // thinning those from a palette would cost readability, not gain colour.
+    '--dsw-alias-label-primary-bluish': { light: palette.light.accent, dark: palette.dark.accent },
+    '--dsw-specific-sidebar-nav-item-active': {
+      light: `color-mix(in srgb, ${palette.light.primary} 14%, transparent)`,
+      dark: `color-mix(in srgb, ${palette.dark.primary} 18%, transparent)`,
+    },
+    '--dsw-specific-sidebar-nav-item-active-accent': { light: palette.light.accent, dark: palette.dark.accent },
+    '--dsw-alias-markdown-tag': { light: palette.light.accent, dark: palette.dark.accent },
+    '--dsw-alias-markdown-inline-code': {
+      light: `color-mix(in srgb, ${palette.light.accent} 14%, transparent)`,
+      dark: `color-mix(in srgb, ${palette.dark.accent} 18%, transparent)`,
+    },
+    // --dsw-alias-brand-primary is STILL deliberately NOT overridden. It is the
+    // product's accent (buttons, and the sidebar's group headings), so tinting
+    // it re-coloured chrome that must stay on-brand — the sidebar "工作区"
+    // heading was the visible casualty.
   }
 }
