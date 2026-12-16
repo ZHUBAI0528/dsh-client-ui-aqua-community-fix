@@ -97,10 +97,6 @@ export interface AquaRowState {
   scopeTerminalInk: string
   /** Terminal weight (0 = follow the host). */
   scopeTerminalWeight: number
-  /** Caption (标注) ink preset ('' = follow the explanatory colour). */
-  captionInk: string
-  /** Caption strength, 20-100 (100 = the base colour untouched). */
-  captionOpacity: number
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -225,10 +221,6 @@ export interface AquaSettingsPayload {
   scopeTerminalInk: string
   /** Terminal weight (0 = follow the host). */
   scopeTerminalWeight: number
-  /** Caption (标注) ink preset ('' = follow the explanatory colour). */
-  captionInk: string
-  /** Caption strength, 20-100 (100 = the base colour untouched). */
-  captionOpacity: number
   fontSizeText: number
   fontSizeCode: number
   fontSizeTerminal: number
@@ -334,8 +326,6 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       scopeCodeWeight: 0,
       scopeTerminalInk: '',
       scopeTerminalWeight: 0,
-      captionInk: '',
-      captionOpacity: 100,
       fontSizeText: 14,
       fontSizeCode: 11,
       fontSizeTerminal: 13,
@@ -425,8 +415,6 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.scopeCodeWeight = next.scopeCodeWeight
         d.scopeTerminalInk = next.scopeTerminalInk
         d.scopeTerminalWeight = next.scopeTerminalWeight
-        d.captionInk = next.captionInk
-        d.captionOpacity = next.captionOpacity
         d.fontSizeText = next.fontSizeText
         d.fontSizeCode = next.fontSizeCode
         d.fontSizeTerminal = next.fontSizeTerminal

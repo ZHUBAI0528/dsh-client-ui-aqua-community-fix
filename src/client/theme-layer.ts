@@ -437,10 +437,6 @@ export interface AquaSettings {
   scopeTerminalInk: string
   /** Terminal weight (0 = follow the host). */
   scopeTerminalWeight: number
-  /** Caption (标注) ink preset ('' = follow the explanatory colour). */
-  captionInk: string
-  /** Caption strength, 20-100 (100 = the base colour untouched). */
-  captionOpacity: number
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -557,8 +553,6 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   scopeCodeWeight: 0,
   scopeTerminalInk: '',
   scopeTerminalWeight: 0,
-  captionInk: '',
-  captionOpacity: 100,
   fontSizeText: FONT_SIZE_SPECS.text.default,
   fontSizeCode: FONT_SIZE_SPECS.code.default,
   fontSizeTerminal: FONT_SIZE_SPECS.terminal.default,
@@ -624,7 +618,6 @@ const NUMERIC_KEYS = {
   meshScale: 'dsh.ui-aqua.meshScale',
   scopeCodeWeight: 'dsh.ui-aqua.scopeCodeWeight',
   scopeTerminalWeight: 'dsh.ui-aqua.scopeTerminalWeight',
-  captionOpacity: 'dsh.ui-aqua.captionOpacity',
   whaleSize: 'dsh.ui-aqua.whaleSize',
   whaleOpacity: 'dsh.ui-aqua.whaleOpacity',
   crittersDensity: 'dsh.ui-aqua.crittersDensity',
@@ -692,7 +685,6 @@ const STRING_KEYS = {
   meshInk: 'dsh.ui-aqua.meshInk',
   scopeCodeInk: 'dsh.ui-aqua.scopeCodeInk',
   scopeTerminalInk: 'dsh.ui-aqua.scopeTerminalInk',
-  captionInk: 'dsh.ui-aqua.captionInk',
   whaleInk: 'dsh.ui-aqua.whaleInk',
   critterInk: 'dsh.ui-aqua.critterInk',
   hintColor: 'dsh.ui-aqua.hintColor',
@@ -752,8 +744,7 @@ function clampSetting(key: NumericKey, value: number): number {
   const max = symmetric ? 100
     : key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
     : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
-      || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity'
-      || key === 'captionOpacity' ? 100
+      || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity' ? 100
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 140
     : key === 'scopeCodeWeight' || key === 'scopeTerminalWeight' ? 800
     : key === 'lineHeight' ? 2.5
@@ -771,7 +762,6 @@ function clampSetting(key: NumericKey, value: number): number {
     // state, and a clamp to 300 / 40 would turn it into a silent override.
     : key.startsWith('weightBody') || key.startsWith('weightHeading') ? 0
     : key.startsWith('hintWeight') || key.startsWith('hintOpacity') ? 0
-    : key === 'captionOpacity' ? 20
       : 0
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : SETTINGS_DEFAULTS[key]
 }
@@ -1381,7 +1371,6 @@ export class AquaLayer {
       meshScale: readSetting('meshScale'),
       scopeCodeWeight: readSetting('scopeCodeWeight'),
       scopeTerminalWeight: readSetting('scopeTerminalWeight'),
-      captionOpacity: readSetting('captionOpacity'),
       whaleSize: readSetting('whaleSize'),
       whaleOpacity: readSetting('whaleOpacity'),
       crittersDensity: readSetting('crittersDensity'),
@@ -1410,7 +1399,6 @@ export class AquaLayer {
       meshInk: readStringSetting('meshInk'),
       scopeCodeInk: readStringSetting('scopeCodeInk'),
       scopeTerminalInk: readStringSetting('scopeTerminalInk'),
-      captionInk: readStringSetting('captionInk'),
       whaleInk: readStringSetting('whaleInk'),
       critterInk: readStringSetting('critterInk'),
       hintColor: readStringSetting('hintColor'),
@@ -1784,23 +1772,6 @@ export class AquaLayer {
     this.settings.scopeTerminalWeight = next
     writeSetting('scopeTerminalWeight', next)
     if (this.enabled) this.scheduleApply()
-  }
-
-  /** Set the caption ink preset ('' = follow the explanatory colour). */
-  setCaptionInk(id: string): void {
-    if (id === this.settings.captionInk) return
-    this.settings.captionInk = id
-    writeStringSetting('captionInk', id)
-    if (this.enabled) this.applyHintColorTokens()
-  }
-
-  /** Set the caption strength (20-100; 100 = the base colour untouched). */
-  setCaptionOpacity(value: number): void {
-    const next = clampSetting('captionOpacity', value)
-    if (next === this.settings.captionOpacity) return
-    this.settings.captionOpacity = next
-    writeSetting('captionOpacity', next)
-    if (this.enabled) this.applyHintColorTokens()
   }
 
   /** Set the wallpaper text halo (readability aid, wallpaper states only). */
@@ -2282,26 +2253,16 @@ export class AquaLayer {
    */
   private applyHintColorTokens(): void {
     // Re-entrancy: overrideTokens publishes synchronously; record the id first.
-    const captionKey = `${this.settings.hintColor}|${this.settings.captionInk}|${this.settings.captionOpacity}`
-    if (this.appliedHintColor === captionKey) return
-    this.appliedHintColor = captionKey
+    if (this.appliedHintColor === this.settings.hintColor) return
+    this.appliedHintColor = this.settings.hintColor
     const light = hintColorValue(this.settings.hintColor, false)
     const dark = hintColorValue(this.settings.hintColor, true)
     this.hintColorDisposer?.()
     this.hintColorDisposer = undefined
     if (light === '' || dark === '') return
-    // 标注 shares the layer but may part company with 说明: its own preset wins,
-    // otherwise it inherits the explanatory colour, and the strength rides a
-    // color-mix alpha so 100% is exactly the base colour.
-    const captionLight = this.settings.captionInk === '' ? light : hintColorValue(this.settings.captionInk, false)
-    const captionDark = this.settings.captionInk === '' ? dark : hintColorValue(this.settings.captionInk, true)
-    const alpha = this.settings.captionOpacity
-    const caption = (colour: string): string => (alpha >= 100
-      ? colour
-      : `color-mix(in srgb, ${colour} ${alpha}%, transparent)`)
     this.hintColorDisposer = this.ctx.theme.overrideTokens(HINT_COLOR_SOURCE, {
       '--dsw-alias-label-tertiary': { light, dark },
-      '--dsw-alias-label-caption': { light: caption(captionLight), dark: caption(captionDark) },
+      '--dsw-alias-label-caption': { light, dark },
     })
   }
 
