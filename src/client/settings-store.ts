@@ -52,6 +52,18 @@ export interface AquaRowState {
   meshScale: number
   /** Mesh ink preset id ('' = follow the resolved scheme). */
   meshInk: string
+  /** Particle-whale size, 60-140 (%). */
+  whaleSize: number
+  /** Particle-whale opacity, 0-100 (%). */
+  whaleOpacity: number
+  /** Particle-whale ink preset id ('' = follow the resolved scheme). */
+  whaleInk: string
+  /** Critter density, 0-100. */
+  crittersDensity: number
+  /** Critter size, 60-140 (%). */
+  crittersScale: number
+  /** Critter ink preset id ('' = follow the host colour). */
+  critterInk: string
   /** Cursor spotlight glow following the pointer over the glass panes. */
   spotlight: boolean
   /** Keep a hover-opened submenu open when the same row is clicked. */
@@ -160,6 +172,18 @@ export interface AquaSettingsPayload {
   meshScale: number
   /** Mesh ink preset id ('' = follow the resolved scheme). */
   meshInk: string
+  /** Particle-whale size, 60-140 (%). */
+  whaleSize: number
+  /** Particle-whale opacity, 0-100 (%). */
+  whaleOpacity: number
+  /** Particle-whale ink preset id ('' = follow the resolved scheme). */
+  whaleInk: string
+  /** Critter density, 0-100. */
+  crittersDensity: number
+  /** Critter size, 60-140 (%). */
+  crittersScale: number
+  /** Critter ink preset id ('' = follow the host colour). */
+  critterInk: string
   spotlight: boolean
   submenuHold: boolean
   menuOpacity: number
@@ -251,6 +275,12 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       meshDensity: 70,
       meshScale: 100,
       meshInk: '',
+      whaleSize: 100,
+      whaleOpacity: 100,
+      whaleInk: '',
+      crittersDensity: 60,
+      crittersScale: 100,
+      critterInk: '',
       spotlight: true,
       submenuHold: true,
       menuOpacity: 96,
@@ -328,6 +358,12 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.meshDensity = next.meshDensity
         d.meshScale = next.meshScale
         d.meshInk = next.meshInk
+        d.whaleSize = next.whaleSize
+        d.whaleOpacity = next.whaleOpacity
+        d.whaleInk = next.whaleInk
+        d.crittersDensity = next.crittersDensity
+        d.crittersScale = next.crittersScale
+        d.critterInk = next.critterInk
         d.spotlight = next.spotlight
         d.submenuHold = next.submenuHold
         d.menuOpacity = next.menuOpacity

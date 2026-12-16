@@ -309,6 +309,18 @@ export interface AquaPanelContentInjected {
   setMeshScale: (value: number) => void
   /** Set the mesh ink preset ('' = follow the scheme). */
   setMeshInk: (value: string) => void
+  /** Set the particle-whale size (60-140%). */
+  setWhaleSize: (value: number) => void
+  /** Set the particle-whale opacity (0-100%). */
+  setWhaleOpacity: (value: number) => void
+  /** Set the particle-whale ink preset ('' = follow the scheme). */
+  setWhaleInk: (value: string) => void
+  /** Set the critter density (0-100). */
+  setCrittersDensity: (value: number) => void
+  /** Set the critter size (60-140%). */
+  setCrittersScale: (value: number) => void
+  /** Set the critter ink preset ('' = follow the host colour). */
+  setCritterInk: (value: string) => void
   setSpotlight: (value: boolean) => void
   setSubmenuHold: (value: boolean) => void
   setMenuOpacity: (value: number) => void
@@ -391,7 +403,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setSpotlight, setSubmenuHold, setMenuOpacity,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
     setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
@@ -425,6 +437,12 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const meshDensity = useStore(s => s.meshDensity)
   const meshScale = useStore(s => s.meshScale)
   const meshInk = useStore(s => s.meshInk)
+  const whaleSize = useStore(s => s.whaleSize)
+  const whaleOpacity = useStore(s => s.whaleOpacity)
+  const whaleInk = useStore(s => s.whaleInk)
+  const crittersDensity = useStore(s => s.crittersDensity)
+  const crittersScale = useStore(s => s.crittersScale)
+  const critterInk = useStore(s => s.critterInk)
   const spotlight = useStore(s => s.spotlight)
   const submenuHold = useStore(s => s.submenuHold)
   const menuOpacity = useStore(s => s.menuOpacity)
@@ -1134,6 +1152,31 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             {whale ? t('aqua.enable') : t('aqua.disable')}
           </button>
         </div>
+        {whale && (
+          <>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.whaleSize')} value={whaleSize} min={60} max={140} step={5} unit="%" onChange={setWhaleSize} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleSize(100) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.whaleOpacity')} value={whaleOpacity} min={0} max={100} step={5} unit="%" onChange={setWhaleOpacity} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleOpacity(100) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <ColorDots
+                label={t('aqua.whaleInk')}
+                value={whaleInk}
+                options={DECOR_INKS.map(item => ({
+                  id: item.id,
+                  label: optionLabel(item),
+                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
+                }))}
+                onChange={setWhaleInk}
+              />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleInk('') }} />
+            </div>
+          </>
+        )}
         <div className={css.row}>
           <span className={css.rowLabel}>{t('aqua.critters')}</span>
           <button
@@ -1146,6 +1189,31 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             {critters ? t('aqua.enable') : t('aqua.disable')}
           </button>
         </div>
+        {critters && (
+          <>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.crittersDensity')} value={crittersDensity} min={0} max={100} step={5} unit="%" onChange={setCrittersDensity} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCrittersDensity(60) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.crittersScale')} value={crittersScale} min={60} max={140} step={5} unit="%" onChange={setCrittersScale} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCrittersScale(100) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <ColorDots
+                label={t('aqua.critterInk')}
+                value={critterInk}
+                options={DECOR_INKS.map(item => ({
+                  id: item.id,
+                  label: optionLabel(item),
+                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
+                }))}
+                onChange={setCritterInk}
+              />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCritterInk('') }} />
+            </div>
+          </>
+        )}
         <div className={css.row}>
           <span className={css.rowLabel}>{t('aqua.mesh')}</span>
           <button

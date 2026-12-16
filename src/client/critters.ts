@@ -133,3 +133,44 @@ export function ensurePageFades(): void {
 export function removePageFades(): void {
   for (const el of document.querySelectorAll('[data-dsh-aqua-fade]')) el.remove()
 }
+
+/** Decor knobs the theme layer drives; every field defaults to the shipped look. */
+export interface CritterConfig {
+  /** How much of the school to keep, 0-100 (the three fish always stay). */
+  density?: number
+  /** Size multiplier for every critter (1 = shipped). */
+  scale?: number
+  /** Ink for the critters; '' clears the override and follows the host colour. */
+  ink?: string
+}
+
+/**
+ * Apply the critter knobs to the live scene.
+ *
+ * Sizes are baked into each `<svg width>` when the scene is built, so scaling
+ * rewrites that attribute from the value remembered on the first pass (the
+ * height follows the viewBox). Density hides the trailing bubbles and plankton
+ * rather than rebuilding the markup: the fluid canvas lives in the same
+ * container and must not be re-created underneath the shader.
+ *
+ * @param config - the knobs to apply.
+ */
+export function applyCritterConfig(config: CritterConfig): void {
+  const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
+  if (ambient === null) return
+  const items = [...ambient.querySelectorAll<SVGElement>('[data-aqua-critter]')]
+  const density = Math.min(100, Math.max(0, config.density ?? 100))
+  // The first three entries are the fish: a school keeps them at any density.
+  const keep = 3 + Math.round((density / 100) * Math.max(0, items.length - 3))
+  const scale = config.scale ?? 1
+  items.forEach((item, index) => {
+    item.style.display = index < keep ? '' : 'none'
+    const base = Number(item.dataset.dshAquaBaseWidth ?? item.getAttribute('width') ?? 0)
+    if (base > 0) {
+      if (item.dataset.dshAquaBaseWidth === undefined) item.dataset.dshAquaBaseWidth = String(base)
+      item.setAttribute('width', String(Math.round(base * scale)))
+    }
+  })
+  if (config.ink === undefined || config.ink === '') ambient.style.removeProperty('color')
+  else ambient.style.color = config.ink
+}

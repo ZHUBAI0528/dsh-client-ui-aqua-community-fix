@@ -13,7 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { ensureAmbientScene, removeAmbientScene, ensurePageFades, removePageFades } from './critters.ts'
+import { applyCritterConfig, ensureAmbientScene, removeAmbientScene, ensurePageFades, removePageFades } from './critters.ts'
 import { decorInkValue } from './decor-ink.ts'
 import { startEdgeMetrics, type EdgeMetricsHandle } from './edge-metrics.ts'
 import { attachFluidShader, SITE_FLUID_PARAMS, type FluidParams, type FluidShaderHandle } from './fluid-shader.ts'
@@ -348,8 +348,20 @@ export interface AquaSettings {
   customVideos: string[]
   /** Particle whale in the chat area center (the harness hero fish). */
   whale: boolean
+  /** Particle-whale size, 60-140 (%, 100 = shipped). */
+  whaleSize: number
+  /** Particle-whale opacity, 0-100 (%, 100 = shipped). */
+  whaleOpacity: number
+  /** Particle-whale ink preset id ('' = follow the resolved scheme). */
+  whaleInk: string
   /** Ambient marine life (fish / bubbles / plankton). */
   critters: boolean
+  /** Critter density, 0-100 (the three fish always stay; 100 = the full school). */
+  crittersDensity: number
+  /** Critter size, 60-140 (%, 100 = shipped). */
+  crittersScale: number
+  /** Critter ink preset id ('' = follow the host colour). */
+  critterInk: string
   /** Interactive mesh (the site's dot-grid with pointer repel). */
   mesh: boolean
   /** Mesh grid density, 0-100 (higher = tighter pitch; the shipped look is 70). */
@@ -465,7 +477,13 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   customImages: [],
   customVideos: [],
   whale: true,
+  whaleSize: 100,
+  whaleOpacity: 100,
+  whaleInk: '',
   critters: true,
+  crittersDensity: 60,
+  crittersScale: 100,
+  critterInk: '',
   mesh: true,
   meshDensity: 70,
   meshScale: 100,
@@ -546,6 +564,10 @@ const NUMERIC_KEYS = {
   videoBrightness: 'dsh.ui-aqua.videoBrightness',
   meshDensity: 'dsh.ui-aqua.meshDensity',
   meshScale: 'dsh.ui-aqua.meshScale',
+  whaleSize: 'dsh.ui-aqua.whaleSize',
+  whaleOpacity: 'dsh.ui-aqua.whaleOpacity',
+  crittersDensity: 'dsh.ui-aqua.crittersDensity',
+  crittersScale: 'dsh.ui-aqua.crittersScale',
   /* Typography numeric keys (host sizes are NOT stored here — they live in 设置) */
   lineHeight: 'dsh.ui-aqua.lineHeight',
   weightBody: 'dsh.ui-aqua.weightBody',
@@ -605,6 +627,8 @@ const STRING_KEYS = {
   fontText: 'dsh.ui-aqua.fontText',
   fontCode: 'dsh.ui-aqua.fontCode',
   meshInk: 'dsh.ui-aqua.meshInk',
+  whaleInk: 'dsh.ui-aqua.whaleInk',
+  critterInk: 'dsh.ui-aqua.critterInk',
   hintColor: 'dsh.ui-aqua.hintColor',
   hintColorSidebar: 'dsh.ui-aqua.hintCSidebar',
   hintColorHeader: 'dsh.ui-aqua.hintCHeader',
@@ -659,8 +683,8 @@ function clampSetting(key: NumericKey, value: number): number {
   const max = symmetric ? 100
     : key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
     : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
-      || key === 'meshDensity' ? 100
-    : key === 'meshScale' ? 140
+      || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity' ? 100
+    : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 140
     : key === 'lineHeight' ? 2.5
     : key === 'blurChat' || key === 'blurPages' ? 40
     : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 100
@@ -669,7 +693,7 @@ function clampSetting(key: NumericKey, value: number): number {
       : 360
   const min = symmetric ? -100
     : key === 'lineHeight' ? 1
-    : key === 'meshScale' ? 60
+    : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 60
     : key === 'hintOpacity' ? 40
     : key === 'weightBody' || key === 'weightHeading' || key === 'hintWeight' ? 300
     // Per-region knobs allow 0: that is the explicit "follow the global knob"
@@ -1264,6 +1288,10 @@ export class AquaLayer {
       bgBrightnessVideoDark: readSetting('bgBrightnessVideoDark'),
       meshDensity: readSetting('meshDensity'),
       meshScale: readSetting('meshScale'),
+      whaleSize: readSetting('whaleSize'),
+      whaleOpacity: readSetting('whaleOpacity'),
+      crittersDensity: readSetting('crittersDensity'),
+      crittersScale: readSetting('crittersScale'),
       chatAlpha: readSetting('chatAlpha'),
       background: readBackground(),
       wallpaper: readWallpaper(),
@@ -1284,6 +1312,8 @@ export class AquaLayer {
       fontText: readStringSetting('fontText'),
       fontCode: readStringSetting('fontCode'),
       meshInk: readStringSetting('meshInk'),
+      whaleInk: readStringSetting('whaleInk'),
+      critterInk: readStringSetting('critterInk'),
       hintColor: readStringSetting('hintColor'),
       blurChat: readSetting('blurChat'),
       blurPages: readSetting('blurPages'),
@@ -1567,6 +1597,58 @@ export class AquaLayer {
     if (id === this.settings.meshInk) return
     this.settings.meshInk = id
     writeStringSetting('meshInk', id)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the particle-whale size (60-140%, 100 = shipped). */
+  setWhaleSize(value: number): void {
+    const next = clampSetting('whaleSize', value)
+    if (next === this.settings.whaleSize) return
+    this.settings.whaleSize = next
+    writeSetting('whaleSize', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the particle-whale opacity (0-100%, 100 = shipped). */
+  setWhaleOpacity(value: number): void {
+    const next = clampSetting('whaleOpacity', value)
+    if (next === this.settings.whaleOpacity) return
+    this.settings.whaleOpacity = next
+    writeSetting('whaleOpacity', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the particle-whale ink preset ('' = follow the resolved scheme). */
+  setWhaleInk(id: string): void {
+    if (id === this.settings.whaleInk) return
+    this.settings.whaleInk = id
+    writeStringSetting('whaleInk', id)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the critter density (0-100; the three fish always stay). */
+  setCrittersDensity(value: number): void {
+    const next = clampSetting('crittersDensity', value)
+    if (next === this.settings.crittersDensity) return
+    this.settings.crittersDensity = next
+    writeSetting('crittersDensity', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the critter size (60-140%, 100 = shipped). */
+  setCrittersScale(value: number): void {
+    const next = clampSetting('crittersScale', value)
+    if (next === this.settings.crittersScale) return
+    this.settings.crittersScale = next
+    writeSetting('crittersScale', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the critter ink preset ('' = follow the host colour). */
+  setCritterInk(id: string): void {
+    if (id === this.settings.critterInk) return
+    this.settings.critterInk = id
+    writeStringSetting('critterInk', id)
     if (this.enabled) this.syncDecorConfig()
   }
 
@@ -2401,6 +2483,7 @@ export class AquaLayer {
     const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
     if (ambient !== null) ambient.dataset.background = this.settings.background
     if (ambient !== null) ambient.dataset.critters = this.settings.critters ? 'on' : 'off'
+    applyCritterConfig(this.critterConfig())
     // Three backdrop sources now, each with its own marker namespace:
     //   image → 'builtin:<id>' (bundled, data URL inside the bundle)
     //           'img:<id>'     (user picture, blob in IndexedDB)
@@ -2633,7 +2716,7 @@ export class AquaLayer {
       this.dark = next
       this.whaleHandle?.setDark(next)
       this.meshHandle?.setDark(next)
-      this.meshHandle?.setConfig(this.meshConfig())
+      this.syncDecorConfig()
       if (!this.enabled || domOwner !== this) return
       this.scheduleApply()
       this.applyFluidPalettes()
@@ -2669,9 +2752,29 @@ export class AquaLayer {
     }
   }
 
+  /** Whale knobs, resolved for the current scheme. */
+  private whaleConfig(): { size: number, opacity: number, ink: string } {
+    return {
+      size: this.settings.whaleSize / 100,
+      opacity: this.settings.whaleOpacity / 100,
+      ink: decorInkValue(this.settings.whaleInk, this.dark),
+    }
+  }
+
+  /** Critter knobs, resolved for the current scheme. */
+  private critterConfig(): { density: number, scale: number, ink: string } {
+    return {
+      density: this.settings.crittersDensity,
+      scale: this.settings.crittersScale / 100,
+      ink: decorInkValue(this.settings.critterInk, this.dark),
+    }
+  }
+
   /** Push the decor knobs into the mounted decorations. */
   private syncDecorConfig(): void {
     this.meshHandle?.setConfig(this.meshConfig())
+    this.whaleHandle?.setConfig(this.whaleConfig())
+    applyCritterConfig(this.critterConfig())
   }
 
   /** Mount or drop the particle whale to match enabled + the whale flag. */
@@ -2680,7 +2783,7 @@ export class AquaLayer {
       if (this.whaleHandle !== undefined) return
       const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
       if (ambient === null) return
-      this.whaleHandle = mountWhale(ambient, this.dark)
+      this.whaleHandle = mountWhale(ambient, this.dark, this.whaleConfig())
     } else {
       this.whaleHandle?.dispose()
       this.whaleHandle = undefined
