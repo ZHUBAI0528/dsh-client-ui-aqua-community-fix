@@ -893,7 +893,12 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
      clamped by the row's own height, so the fused piece ends in a soft
      curve instead of a second, differently-rounded pill. */
   border-top-color: rgba(19, 45, 83, 0.12);
-  border-radius: 0 0 16px 16px;
+  /* 24px — the SAME corner as the card's top edge, which is what the fused
+     piece wants (the two halves are one pane, so their outer corners should
+     match). A corner pair is only scaled down when the two radii on ONE edge
+     exceed that edge, and here the left edge is 24 + 0 = 24 against a ~31px
+     row: well inside, so this renders as a true 24px. */
+  border-radius: 0 0 24px 24px;
   background: var(--dsh-aqua-glass-card-light);
   /* No drop shadow of its own. This row is the LOWER HALF of one pane, so a
      shadow here could only ever outline that half; the whole piece carries it
@@ -1600,6 +1605,16 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   /* Never fully off, even at blur 0: a hair of frost is what hides the clipped
      sliver; the knob only scales it. */
   backdrop-filter: blur(calc(6px + var(--dsh-aqua-blur, 14px) * 0.8)) saturate(1.04);
+}
+
+/* The foot strip is a RECTANGLE, so its square ends sat directly under the
+   dock's rounded bottom corners and read as a small dark block at the ends of
+   the band — the one place the shape of the glass and the shape of the band
+   disagree. Pull the ends in far enough to clear those corners: a rounded edge
+   is not a hard cut, so nothing there needs the frost, while the band's top
+   edge — the 1px that actually closes the seam — keeps its full width. */
+[data-dsh-aqua][data-dsh-float] [data-dsh-aqua-seam='foot'] {
+  clip-path: inset(0 24px);
 }
 
 /* ---------- Keyboard focus and text selection (both schemes). ---------- */
