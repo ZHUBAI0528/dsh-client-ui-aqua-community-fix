@@ -449,6 +449,8 @@ export interface PalettePickerProps {
   sample: string
   /** Second tooltip line rendered in the scheme's accent colour. */
   accentSample: string
+  /** Sample line rendered in the scheme's explanatory colour. */
+  hintSample: string
   /** Localized "light preview" / "dark preview" — the tooltip's mode badge. */
   modeLabel: string
 }
@@ -464,7 +466,7 @@ export interface PalettePickerProps {
  * huge sample read stronger than the text it was advertising, which is why the
  * applied result always looked weaker than the preview.
  */
-export function PalettePicker({ label, value, options, onChange, sample, accentSample, modeLabel }: PalettePickerProps) {
+export function PalettePicker({ label, value, options, onChange, sample, hintSample, accentSample, modeLabel }: PalettePickerProps) {
   return (
     <div className={css.paletteBlock}>
       <span className={css.knobLabel}>{label}</span>
@@ -511,7 +513,18 @@ export function PalettePicker({ label, value, options, onChange, sample, accentS
                 </span>
                 <span className={css.paletteTipSample} style={{ color: isTheme ? undefined : ink.primary }}>{sample}</span>
                 {!isTheme && (
+                  <span
+                    className={css.paletteTipSample}
+                    style={{ color: `color-mix(in srgb, ${ink.primary} 74%, ${ink.accent} 26%)` }}
+                  >
+                    {hintSample}
+                  </span>
+                )}
+                {!isTheme && (
                   <span className={css.paletteTipAccent} style={{ color: ink.accent }}>{accentSample}</span>
+                )}
+                {!isTheme && (
+                  <span className={css.paletteTipAccent} style={{ color: ink.accent, fontWeight: 600 }}>{hintSample}</span>
                 )}
               </span>
             </button>

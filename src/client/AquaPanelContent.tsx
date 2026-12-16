@@ -995,6 +995,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             themeLabel={optionLabel(TEXT_PALETTES[0])}
             sample={t('aqua.paletteTipSample')}
             accentSample={t('aqua.paletteTipAccent')}
+            hintSample={t('aqua.paletteTipHint')}
             modeLabel={dark ? t('aqua.palettePreviewDark') : t('aqua.palettePreviewLight')}
             options={TEXT_PALETTES.map(item => ({
               id: item.id,
