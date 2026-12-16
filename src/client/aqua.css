@@ -2019,8 +2019,10 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    out (their plates carry their own ink, and a halo inside a block reads as a
    smudge). The variable is written by the layer only while a wallpaper is on —
    on the fluid board the declaration resolves to `none`. */
+/* The sidebar is deliberately NOT in this list: its own plate already keeps the
+   copy legible, and the halo showed up there as a smudge around every session
+   row and timestamp. */
 [data-dsh-aqua][data-dsh-aqua-wallpaper] [data-dsh-center],
-[data-dsh-aqua][data-dsh-aqua-wallpaper] [class*='sidebarCol'],
 [data-dsh-aqua][data-dsh-aqua-wallpaper] header,
 [data-dsh-aqua][data-dsh-aqua-wallpaper] [data-composer-card] {
   text-shadow: var(--dsh-aqua-text-halo, none);
