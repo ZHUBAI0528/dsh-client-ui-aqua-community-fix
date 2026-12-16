@@ -362,6 +362,8 @@ export interface AquaSettings {
   crittersScale: number
   /** Critter ink preset id ('' = follow the host colour). */
   critterInk: string
+  /** Wallpaper text halo: a whisper-thin shadow under the reading surfaces. */
+  textHalo: boolean
   /** Interactive mesh (the site's dot-grid with pointer repel). */
   mesh: boolean
   /** Mesh grid density, 0-100 (higher = tighter pitch; the shipped look is 70). */
@@ -484,6 +486,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   crittersDensity: 60,
   crittersScale: 100,
   critterInk: '',
+  textHalo: true,
   mesh: true,
   meshDensity: 70,
   meshScale: 100,
@@ -655,6 +658,9 @@ const MIGRATED_KEY = 'dsh.ui-aqua.migrated-v3'
 const WHALE_KEY = 'dsh.ui-aqua.whale'
 const CRITTERS_KEY = 'dsh.ui-aqua.critters'
 const MESH_KEY = 'dsh.ui-aqua.mesh'
+
+/** Wallpaper text halo flag. */
+const TEXT_HALO_KEY = 'dsh.ui-aqua.textHalo'
 const SPOTLIGHT_KEY = 'dsh.ui-aqua.spotlight'
 const SUBMENU_HOLD_KEY = 'dsh.ui-aqua.submenuHold'
 
@@ -818,6 +824,25 @@ function writeStringSetting(key: StringKey, value: string): void {
     localStorage.setItem(STRING_KEYS[key], value)
   } catch {
     /* in-memory state still applies for this tab */
+  }
+}
+
+/** Read the wallpaper text-halo flag (absent means on). */
+function readTextHalo(): boolean {
+  try {
+    const raw = localStorage.getItem(TEXT_HALO_KEY)
+    return raw === null ? true : raw === 'true'
+  } catch {
+    return true
+  }
+}
+
+/** Persist the wallpaper text-halo flag. */
+function writeTextHalo(value: boolean): void {
+  try {
+    localStorage.setItem(TEXT_HALO_KEY, String(value))
+  } catch {
+    /* ignore */
   }
 }
 
@@ -991,7 +1016,7 @@ export class AquaLayer {
           this.sync()
         }
         const key = event.key
-        if (key !== null && (key in NUMERIC_KEYS || key in STRING_KEYS || key === BACKGROUND_KEY || key === WALLPAPER_KEY || key === VIDEO_KEY || key === CUSTOM_IMAGES_KEY || key === CUSTOM_VIDEOS_KEY || key === WHALE_KEY || key === CRITTERS_KEY || key === MESH_KEY || key === SPOTLIGHT_KEY)) {
+        if (key !== null && (key in NUMERIC_KEYS || key in STRING_KEYS || key === BACKGROUND_KEY || key === WALLPAPER_KEY || key === VIDEO_KEY || key === CUSTOM_IMAGES_KEY || key === CUSTOM_VIDEOS_KEY || key === WHALE_KEY || key === CRITTERS_KEY || key === MESH_KEY || key === SPOTLIGHT_KEY || key === TEXT_HALO_KEY)) {
           this.reloadSettings()
           if (this.enabled) { this.scheduleApply(); this.applyTokens(); this.applyFluidPalettes(); this.syncWhale() }
         }
@@ -1299,6 +1324,7 @@ export class AquaLayer {
       customImages: readMarkerList(CUSTOM_IMAGES_KEY),
       customVideos: readMarkerList(CUSTOM_VIDEOS_KEY),
       whale: readWhale(),
+  textHalo: readTextHalo(),
       critters: readCritters(),
       mesh: readMesh(),
       spotlight: readSpotlight(),
@@ -1650,6 +1676,14 @@ export class AquaLayer {
     this.settings.critterInk = id
     writeStringSetting('critterInk', id)
     if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the wallpaper text halo (readability aid, wallpaper states only). */
+  setTextHalo(value: boolean): void {
+    if (value === this.settings.textHalo) return
+    this.settings.textHalo = value
+    writeTextHalo(value)
+    if (this.enabled) this.scheduleApply()
   }
 
   /** Set the cursor-spotlight flag (pointer-tracking glass glow). */
@@ -2510,6 +2544,16 @@ export class AquaLayer {
       document.documentElement.setAttribute('data-dsh-aqua-media', isVideo ? 'video' : 'image')
     } else {
       document.documentElement.removeAttribute('data-dsh-aqua-media')
+    }
+    // 壁纸文字描边: a photograph eats thin strokes, so the wallpaper states lay
+    // a whisper-thin halo under the reading surfaces. Removed entirely on the
+    // fluid board (there is nothing to read against) and when the knob is off.
+    if (this.settings.textHalo && wallpaperOn) {
+      style.setProperty('--dsh-aqua-text-halo', this.dark
+        ? '0 1px 2px rgba(0, 0, 0, 0.45), 0 0 10px rgba(0, 0, 0, 0.28)'
+        : '0 1px 2px rgba(255, 255, 255, 0.6), 0 0 10px rgba(255, 255, 255, 0.35)')
+    } else {
+      style.removeProperty('--dsh-aqua-text-halo')
     }
     const img = document.querySelector<HTMLImageElement>('[data-dsh-aqua-wallpaper-img]')
     if (img !== null) {

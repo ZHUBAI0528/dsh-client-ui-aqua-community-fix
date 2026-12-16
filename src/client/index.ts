@@ -84,6 +84,7 @@ export function apply(ctx: ClientContext): void {
       crittersDensity: s.crittersDensity,
       crittersScale: s.crittersScale,
       critterInk: s.critterInk,
+      textHalo: s.textHalo,
       spotlight: s.spotlight,
       submenuHold: s.submenuHold,
       menuOpacity: s.menuOpacity,
@@ -254,6 +255,10 @@ export function apply(ctx: ClientContext): void {
       },
       setCritterInk: (critterInk) => {
         layer.setCritterInk(critterInk)
+        sync()
+      },
+      setTextHalo: (textHalo) => {
+        layer.setTextHalo(textHalo)
         sync()
       },
       setSpotlight: (spotlight) => {

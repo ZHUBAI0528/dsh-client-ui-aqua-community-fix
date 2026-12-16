@@ -2011,3 +2011,21 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   color: inherit !important;
   opacity: 1 !important;
 }
+
+/* ---------------------------------------------------------------- text halo
+   A photograph or a film behind the glass eats thin strokes, so the wallpaper
+   states lay a whisper-thin halo under the reading surfaces. `text-shadow`
+   inherits, so four roots cover the whole UI; code blocks and form fields opt
+   out (their plates carry their own ink, and a halo inside a block reads as a
+   smudge). The variable is written by the layer only while a wallpaper is on —
+   on the fluid board the declaration resolves to `none`. */
+[data-dsh-aqua][data-dsh-aqua-wallpaper] [data-dsh-center],
+[data-dsh-aqua][data-dsh-aqua-wallpaper] [class*='sidebarCol'],
+[data-dsh-aqua][data-dsh-aqua-wallpaper] header,
+[data-dsh-aqua][data-dsh-aqua-wallpaper] [data-composer-card] {
+  text-shadow: var(--dsh-aqua-text-halo, none);
+}
+
+[data-dsh-aqua][data-dsh-aqua-wallpaper] :is(pre, code, kbd, samp, textarea, input) {
+  text-shadow: none;
+}

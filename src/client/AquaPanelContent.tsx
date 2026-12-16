@@ -321,6 +321,8 @@ export interface AquaPanelContentInjected {
   setCrittersScale: (value: number) => void
   /** Set the critter ink preset ('' = follow the host colour). */
   setCritterInk: (value: string) => void
+  /** Set the wallpaper text halo. */
+  setTextHalo: (value: boolean) => void
   setSpotlight: (value: boolean) => void
   setSubmenuHold: (value: boolean) => void
   setMenuOpacity: (value: number) => void
@@ -403,7 +405,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setSpotlight, setSubmenuHold, setMenuOpacity,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
     setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
@@ -443,6 +445,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const crittersDensity = useStore(s => s.crittersDensity)
   const crittersScale = useStore(s => s.crittersScale)
   const critterInk = useStore(s => s.critterInk)
+  const textHalo = useStore(s => s.textHalo)
   const spotlight = useStore(s => s.spotlight)
   const submenuHold = useStore(s => s.submenuHold)
   const menuOpacity = useStore(s => s.menuOpacity)
@@ -830,6 +833,19 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
         {/* 背景亮度按外观各存一份，双击还原只清当前这一份（浅色清浅色、深色清深色）。 */}
         <Knob label={t('aqua.bgBrightness')} value={bgBrightness} min={-100} max={100} step={1} unit="%" onChange={setBgBrightness} onReset={() => { setBgBrightness(0) }} />
         <div className={css.knobHint}>{t('aqua.bgBrightnessHint')}</div>
+        <div className={css.row}>
+          <span className={css.rowLabel}>{t('aqua.textHalo')}</span>
+          <button
+            type="button"
+            className={textHalo ? css.toggleOn : css.toggle}
+            aria-pressed={textHalo}
+            onClick={() => { setTextHalo(!textHalo) }}
+          >
+            <span className={css.check}>{textHalo && <IconCheckOutlineRegular />}</span>
+            {textHalo ? t('aqua.enable') : t('aqua.disable')}
+          </button>
+        </div>
+        <div className={css.knobHint}>{t('aqua.textHaloHint')}</div>
 
         {/* 会话区模糊度：按左侧边栏的状态二选一，同一时刻只有一个生效。
             两个旋钮各占一行，注释紧跟在自己那一项下面 — side by side the two

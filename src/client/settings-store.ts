@@ -64,6 +64,8 @@ export interface AquaRowState {
   crittersScale: number
   /** Critter ink preset id ('' = follow the host colour). */
   critterInk: string
+  /** Wallpaper text halo. */
+  textHalo: boolean
   /** Cursor spotlight glow following the pointer over the glass panes. */
   spotlight: boolean
   /** Keep a hover-opened submenu open when the same row is clicked. */
@@ -184,6 +186,8 @@ export interface AquaSettingsPayload {
   crittersScale: number
   /** Critter ink preset id ('' = follow the host colour). */
   critterInk: string
+  /** Wallpaper text halo. */
+  textHalo: boolean
   spotlight: boolean
   submenuHold: boolean
   menuOpacity: number
@@ -281,6 +285,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       crittersDensity: 60,
       crittersScale: 100,
       critterInk: '',
+      textHalo: true,
       spotlight: true,
       submenuHold: true,
       menuOpacity: 96,
@@ -364,6 +369,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.crittersDensity = next.crittersDensity
         d.crittersScale = next.crittersScale
         d.critterInk = next.critterInk
+        d.textHalo = next.textHalo
         d.spotlight = next.spotlight
         d.submenuHold = next.submenuHold
         d.menuOpacity = next.menuOpacity
