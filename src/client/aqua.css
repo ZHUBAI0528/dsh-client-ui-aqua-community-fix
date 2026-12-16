@@ -900,10 +900,18 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
      row: well inside, so this renders as a true 24px. */
   border-radius: 0 0 24px 24px;
   background: var(--dsh-aqua-glass-card-light);
-  /* No drop shadow of its own. This row is the LOWER HALF of one pane, so a
-     shadow here could only ever outline that half; the whole piece carries it
-     instead (see the [data-dsh-inputbar]::after rule above). */
-  box-shadow: var(--dsh-aqua-rim);
+  /* Neither a drop shadow nor a white rim.
+
+     - No drop shadow: this row is the LOWER HALF of one pane, so a shadow here
+       could only ever outline that half; the whole piece carries it instead
+       (see the [data-dsh-inputbar]::after rule above).
+     - No rim: the 1px inner highlight is what reads as glass thickness on a
+       100px card, but this box is only ~31px tall, so the same highlight turns
+       into a bright line drawn around a small box — and it is brightest exactly
+       where the bottom corner curves away, so it was the last thing left
+       catching the eye at that corner. The host's own hairline border still
+       defines the edge, in both schemes. */
+  box-shadow: none;
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
@@ -911,7 +919,8 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   border-color: rgba(148, 180, 220, 0.32);
   border-top-color: rgba(148, 180, 220, 0.16);
   background: var(--dsh-aqua-glass-card-dark);
-  box-shadow: var(--dsh-aqua-rim);
+  /* Same reasoning as the light scheme above: no rim on this small box. */
+  box-shadow: none;
 }
 
 [data-dsh-float] [data-dsh-stats] {
