@@ -1,12 +1,20 @@
 /*
  * The master-switch row inside 设置 → 通用.
  *
- * The host renders each item there as a full-width bordered panel with the label
- * on the left and its control on the right (language, font size, …). This row
- * borrows that shape — same width, padding, radius and tokens — instead of the
- * panel's own compact row, so it reads as part of the list rather than a widget
- * dropped into it. Tokens only: the host already publishes every colour used
- * here, and the layer's own overrides land on top when the theme is on.
+ * Deliberately NEUTRAL: the host already draws the item box (its group card owns
+ * the 0.5px stroke, the radius and the fill) and gives each registration a
+ * divider, so this row only has to lay out its own content the way the
+ * neighbouring rows do — same 16px inset as the card, same 14px/22px text, and a
+ * control on the right. Anything that draws a second box here reads as a widget
+ * dropped into the list, which is exactly what went wrong before.
+ *
+ * Metrics mirror the host's own settings CSS (GeneralSection.module.css):
+ *   card padding            0 16px
+ *   card stroke             0.5px --dsw-alias-settings-card-stroke
+ *   card radius             --dsw-radius-xl      (not re-drawn here)
+ *   group title             13px/22px, weight 500
+ * The control follows the host's selects: 32px tall, 8px radius, hairline border,
+ * layer fill, 14px label ink, brand fill when on.
  */
 .row {
   display: flex;
@@ -14,19 +22,20 @@
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 10px 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1);
+  padding: 10px 0;
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 22px;
+  font-weight: 400;
 }
 
 .label {
-  font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toggle,
@@ -34,16 +43,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  flex: none;
+  height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 22px;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 .toggle:hover {
