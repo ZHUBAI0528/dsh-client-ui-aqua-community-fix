@@ -29,10 +29,16 @@ export interface KnobProps {
    * squeezed into the row (and the row keeps the same width as every other one).
    */
   onReset?: () => void
+  /**
+   * Row layout: omit the inline label because the surrounding setting row
+   * already prints title + hint on the left; the accessible name moves to the
+   * range input so the slider stays announced.
+   */
+  bare?: boolean
 }
 
 /** Render one knob row. */
-export function Knob({ label, value, min, max, step, unit, onChange, ticks, onReset }: KnobProps) {
+export function Knob({ label, value, min, max, step, unit, onChange, ticks, onReset, bare = false }: KnobProps) {
   const clamp = (n: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? n : min))
   // The number box keeps its own draft while it has focus. Writing every
   // keystroke straight through clamped "1" to the minimum before "18" could be
@@ -68,13 +74,14 @@ export function Knob({ label, value, min, max, step, unit, onChange, ticks, onRe
   return (
     // A <label> can only be associated with ONE control; this row has two. The
     // slider takes the label, the number box names itself.
-    <div className={css.knob}>
-      <label className={css.knobLabel} htmlFor={uid}>{label}</label>
+    <div className={bare ? `${css.knob} ${css.knobBare}` : css.knob}>
+      {!bare && <label className={css.knobLabel} htmlFor={uid}>{label}</label>}
       <span className={css.sliderWrap} style={{ '--knob-ratio': ratio } as CSSProperties}>
         <input
           id={uid}
           type="range"
           className={css.slider}
+          aria-label={bare ? label : undefined}
           style={{ '--knob-pct': `${ratio * 100}%` } as CSSProperties}
           min={min}
           max={max}
@@ -189,6 +196,32 @@ export function Segmented<T extends string>({ label, value, options, onSelect, v
   )
 }
 
+/** One glass switch for boolean settings rows. */
+export interface SwitchProps {
+  /** Whether the switch is on. */
+  checked: boolean
+  /** Accessible name (the row's title is printed outside the control). */
+  label: string
+  /** Called with the next state. */
+  onChange: (checked: boolean) => void
+}
+
+/** Render a compact glass switch (same sonic language as the jelly pills). */
+export function Switch({ checked, label, onChange }: SwitchProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={checked ? `${css.switch} ${css.switchOn}` : css.switch}
+      onClick={() => { onChange(!checked) }}
+    >
+      <span className={css.switchThumb} aria-hidden="true" />
+    </button>
+  )
+}
+
 /** Collapsible group: a clickable header plus the control stack it owns. */
 export interface CollapsibleProps {
   /** Group title (localized). */
@@ -290,6 +323,8 @@ export interface FontPickerProps {
   restoreLabel?: string
   /** Localized delete tooltip. */
   deleteLabel?: string
+  /** Row layout: omit the inline label (the setting row prints it). */
+  bare?: boolean
 }
 
 /**
@@ -302,7 +337,7 @@ export interface FontPickerProps {
  * soon as the trigger sat near the bottom of the scroll area. Space below is
  * measured, and the list flips upward when there is not enough of it.
  */
-export function FontPicker({ label, value, options, onChange, onRestore, restoreLabel, deleteLabel }: FontPickerProps) {
+export function FontPicker({ label, value, options, onChange, onRestore, restoreLabel, deleteLabel, bare = false }: FontPickerProps) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -354,14 +389,15 @@ export function FontPicker({ label, value, options, onChange, onRestore, restore
   }, [open])
 
   return (
-    <div className={css.fontPicker} ref={wrapRef}>
-      <span className={css.knobLabel}>{label}</span>
+    <div className={bare ? `${css.fontPicker} ${css.fontPickerBare}` : css.fontPicker} ref={wrapRef}>
+      {!bare && <span className={css.knobLabel}>{label}</span>}
       <button
         ref={triggerRef}
         type="button"
         className={css.fontPickerTrigger}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={bare ? label : undefined}
         onClick={() => { setOpen(prev => !prev) }}
       >
         <span className={css.fontPickerValue}>{current?.label ?? ''}</span>
@@ -453,6 +489,8 @@ export interface PalettePickerProps {
   hintSample: string
   /** Localized "light preview" / "dark preview" — the tooltip's mode badge. */
   modeLabel: string
+  /** Row layout: omit the inline label (the setting row prints it). */
+  bare?: boolean
 }
 
 /**
@@ -466,10 +504,10 @@ export interface PalettePickerProps {
  * huge sample read stronger than the text it was advertising, which is why the
  * applied result always looked weaker than the preview.
  */
-export function PalettePicker({ label, value, options, onChange, sample, hintSample, accentSample, modeLabel }: PalettePickerProps) {
+export function PalettePicker({ label, value, options, onChange, sample, hintSample, accentSample, modeLabel, bare = false }: PalettePickerProps) {
   return (
     <div className={css.paletteBlock}>
-      <span className={css.knobLabel}>{label}</span>
+      {!bare && <span className={css.knobLabel}>{label}</span>}
       <div className={css.paletteGrid} role="radiogroup" aria-label={label}>
         {options.map((option) => {
           const ink = option.darkMode ? option.dark : option.light
@@ -549,33 +587,39 @@ export interface ColorDotsProps {
   value: string
   options: readonly ColorDotOption[]
   onChange: (id: string) => void
+  /** Row layout: omit the inline label (the setting row prints it). */
+  bare?: boolean
 }
 
 /** A row of colour dots — used for the explanatory-text colour. */
-export function ColorDots({ label, value, options, onChange }: ColorDotsProps) {
+export function ColorDots({ label, value, options, onChange, bare = false }: ColorDotsProps) {
+  const dots = (
+    <div className={css.colorDots} role="radiogroup" aria-label={label}>
+      {options.map(option => {
+        const active = option.id === value
+        return (
+          <button
+            key={option.id === '' ? 'follow' : option.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={option.label}
+            title={option.label}
+            className={active ? `${css.colorDot} ${css.colorDotActive}` : css.colorDot}
+            style={{ background: option.color === '' ? 'transparent' : option.color }}
+            onClick={() => { onChange(option.id) }}
+          >
+            {option.color === '' ? '○' : ''}
+          </button>
+        )
+      })}
+    </div>
+  )
+  if (bare) return dots
   return (
     <div className={css.colorDotsRow}>
       <span className={css.knobLabel}>{label}</span>
-      <div className={css.colorDots} role="radiogroup" aria-label={label}>
-        {options.map(option => {
-          const active = option.id === value
-          return (
-            <button
-              key={option.id === '' ? 'follow' : option.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              aria-label={option.label}
-              title={option.label}
-              className={active ? `${css.colorDot} ${css.colorDotActive}` : css.colorDot}
-              style={{ background: option.color === '' ? 'transparent' : option.color }}
-              onClick={() => { onChange(option.id) }}
-            >
-              {option.color === '' ? '○' : ''}
-            </button>
-          )
-        })}
-      </div>
+      {dots}
     </div>
   )
 }

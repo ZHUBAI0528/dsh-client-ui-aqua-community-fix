@@ -15,6 +15,7 @@ import { AquaSwitchRow } from './AquaSwitchRow.tsx'
 import { aquaPanelStore, type AquaPanelActions, type AquaSettingsPayload } from './settings-store.ts'
 import { en, NS, zh } from './locales.ts'
 import { AquaLayer } from './theme-layer.ts'
+import { startSidebarLiquidIndicator } from './liquid-pill.ts'
 // Side-effect imports: the theme-layer stylesheet (unloaded with the plugin)
 // and the self-hosted Space Grotesk @font-face (no shell dependency).
 import './aqua.css'
@@ -45,6 +46,11 @@ export function apply(ctx: ClientContext): void {
   // The layer owns its lifecycle: enable flag, token stack, and CSS attribute
   // are all effects released on disable/dispose.
   const layer = new AquaLayer(ctx)
+
+  // Sidebar selection flow: the host owns those rows, so a small observer
+  // hands the new active row to the shared liquid-pill overlay (no-op while
+  // the glass theme is off).
+  ctx.effect(() => startSidebarLiquidIndicator(), 'ui-aqua: sidebar liquid flow')
 
   // One store mirror of the layer state, shared by the panel page (master
   // switch + every knob). The mirror is the store declaration exported from
@@ -87,6 +93,7 @@ export function apply(ctx: ClientContext): void {
       critterInk: s.critterInk,
       textHalo: s.textHalo,
       spotlight: s.spotlight,
+      spotlightSource: s.spotlightSource,
       submenuHold: s.submenuHold,
       menuOpacity: s.menuOpacity,
       chatAlpha: s.chatAlpha,
@@ -272,6 +279,10 @@ export function apply(ctx: ClientContext): void {
         layer.setSpotlight(spotlight)
         sync()
       },
+      setSpotlightSource: (spotlightSource) => {
+        layer.setSpotlightSource(spotlightSource)
+        sync()
+      },
       setSubmenuHold: (submenuHold) => {
         layer.setSubmenuHold(submenuHold)
         sync()
@@ -435,6 +446,10 @@ export function apply(ctx: ClientContext): void {
       },
       resetPalette: () => {
         layer.resetPalette()
+        sync()
+      },
+      resetAll: () => {
+        layer.resetAll()
         sync()
       },
       authorizeVideo: () => {

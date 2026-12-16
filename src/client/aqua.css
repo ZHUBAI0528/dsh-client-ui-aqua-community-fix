@@ -177,6 +177,21 @@
    the box rounds the veil + everything inside against the page behind. */
 [data-dsh-aqua] [data-dsh-frame] :is([data-dsh-center], [class*='centerCol']) {
   border-radius: 20px;
+  /* Same 12px vertical inset as the floating sidebar card (margin: 12px):
+     the centre sheet's top/bottom boundaries now line up with the sidebar's
+     instead of sitting 12px proud of it. */
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+/* The sheet's state is carried by two inherited knobs on the column:
+   --dsh-aqua-sheet-blur (route blur knob) and --dsh-aqua-sheet-veil (the
+   white/dark fill, derived from the SAME blur knob in the layer so 0 px clears
+   the sheet completely and moving the slider visibly changes this glass).
+   The route split below only swaps those two custom properties. */
+[data-dsh-aqua] :is([data-dsh-center], [class*='centerCol']) {
+  --dsh-aqua-sheet-blur: var(--dsh-aqua-blur-chat, 14px);
+  --dsh-aqua-sheet-veil: var(--dsh-aqua-chat-veil, var(--dsh-aqua-chat-white, 0));
 }
 
 [data-dsh-aqua] :is([data-dsh-center], [class*='centerCol'])::before {
@@ -185,15 +200,15 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: rgb(255 255 255 / var(--dsh-aqua-chat-white, 0));
-  /* Both route knobs land on this one surface (see the split below) and the
-     material knob scales it: nothing inside the column can add blur of its
-     own, so this is the only place 「玻璃模糊度」 can reach the chat. */
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur-chat, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.04);
+  background: rgb(255 255 255 / var(--dsh-aqua-sheet-veil, 0));
+  /* Nothing inside the column can add blur of its own, so this is the one
+     surface where the active route's blur knob (会话详情 / 菜单页模糊度)
+     reaches the centre glass. */
+  backdrop-filter: blur(var(--dsh-aqua-sheet-blur, 14px)) saturate(1.04);
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme] :is([data-dsh-center], [class*='centerCol'])::before {
-  background: rgb(34 38 47 / var(--dsh-aqua-chat-black, 0));
+  background: rgb(34 38 47 / var(--dsh-aqua-sheet-veil, 0));
 }
 
 [data-dsh-aqua] [data-dsh-center] [class*='page'],
@@ -206,6 +221,25 @@
      would hide both the backdrop and the veil. */
   background: transparent !important;
 }
+/* Adaptive centre width: the host publishes the live column width
+   (`--dsh-conversation-column-width`) and resolves the shared chat axis
+   (`--dsh-chat-content-width-resolved`) on the conversation content element.
+   Instead of the fixed 880px / min-680px clamp, derive everything from the
+   column: content = column - 64px (32px gutters), composer/stats/header card =
+   content + 32px = column - 32px. One axis drives header, transcript, composer
+   and stats dock, and it shrinks cleanly in a small window (no forced 680px
+   minimum that clipped content). Embedded occurrences keep the host cap. */
+html[data-dsh-aqua] [data-conversation-content][data-conversation-region='chat']:not([data-conversation-variant='embedded']) {
+  /* Leave 80px side gutters: the host turn-navigator rail hides itself when
+     its slot (exactly this gutter) is narrower than 74px in the main chat
+     variant (12 edge + 28 rail + width handle clearance). 80px keeps the rail
+     visible and still gives the transcript breathing room from the sidebar;
+     smaller windows shrink the content instead of clipping. */
+  --dsh-chat-content-width-resolved: max(0px, calc(var(--dsh-conversation-column-width) - 160px));
+  --dsh-chat-content-width: var(--dsh-chat-content-width-resolved);
+  --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
+}
+
 /* ---------- Menu pages: the surface tokens, rewritten once ----------
    插件 / 定时任务 / 市场 / 设置 are host pages built out of nested slabs that all
    ask for `--dsw-alias-bg-base` or `--dsw-alias-bg-layer-*`: the page root, the
@@ -1056,8 +1090,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    what the old `margin: 12px 16px 0` shorthand used to say — page heads keep
    their host bottom margin, the chat header does not need one. */
 [data-dsh-float] [data-phase='active'] header {
-  margin-left: 16px;
-  margin-right: 16px;
+  /* Match the composer / stats width: those are content + 32px inside the
+     column, so their side clearance is (column − composerWidth) / 2 = 64px
+     with the content gutters above (column − 160). */
+  margin-left: 64px;
+  margin-right: 64px;
   margin-bottom: 0;
 }
 
@@ -1172,7 +1209,7 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   box-shadow:
     var(--dsh-aqua-rim),
     0 10px 34px rgba(19, 45, 83, 0.16);
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur-pages, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.05);
+  backdrop-filter: blur(var(--dsh-aqua-blur-pages, 14px)) saturate(1.05);
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme] [class*='pageHead']:not([class*='pageHeading'])::before {
@@ -1529,103 +1566,186 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
 }
 
-/* ---------- Sidebar selection: a jelly block, not a filled row ----------
-   Both kinds of row — a conversation (`treeitem[aria-selected]`) and a menu
-   entry (the panel buttons carry `aria-current="page"` while their page is
-   open) — used to be marked by a solid fill. A flat tint on a translucent
-   sidebar reads as "this row happens to be a slightly different colour", and
-   it fought the glass: the fill was an opaque token painted straight over the
-   backdrop.
-
-   Selection is now a JELLY BLOCK:
-     · the row's own fill is cleared, so the backdrop keeps showing through;
-     · a ::before paints a soft specular gradient with a lit top edge and a
-       settled bottom edge — that is the gelatin body;
-     · the row itself pops, overshoots and settles (the keyframes below), which
-       is what makes the click feel physical rather than a repaint;
-     · a thin accent bar keeps the "this one" cue readable at a glance.
-
-   `transform` already creates the stacking context the ::before needs, so no
-   `isolation` is involved (it would turn the sidebar into a backdrop root and
-   kill every backdrop-filter underneath it). */
+/* ---------- Sidebar selection: translucent glass capsule ----------
+   At rest the selected row is clear glass — translucent fill so whatever is
+   behind stays visible, bright rim and inner top highlight, dark/white ink.
+   A continuous light ring flows around its edge. While the selection travels,
+   the shared glass capsule overlay below carries the highlight instead (the
+   destination is suppressed until the capsule settles). */
 [data-dsh-float] [role='treeitem'][aria-selected='true'],
 [data-dsh-float] [class*='sidebarCol'] [aria-current='page'] {
   position: relative;
-  background: transparent !important;
-  transform-origin: left center;
-  transform: scale(1.012);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 42%), rgb(255 255 255 / 24%)) !important;
+  color: #171717 !important;
+  -webkit-backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) * 0.55)) saturate(1.15);
+  backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) * 0.55)) saturate(1.15);
   box-shadow:
-    inset 2px 0 0 var(--dsw-specific-sidebar-nav-item-active-accent, var(--dsw-alias-state-business-primary)),
-    inset 0 1px 0 rgb(255 255 255 / 58%),
-    inset 0 -1px 0 rgb(19 45 83 / 10%),
-    0 2px 10px -2px rgb(19 45 83 / 18%);
-  animation: dsh-aqua-jelly 0.46s cubic-bezier(0.22, 1.4, 0.36, 1);
-  will-change: transform;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    inset 0 -1px 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 1px rgb(255 255 255 / 48%),
+    0 2px 10px rgb(19 45 83 / 16%) !important;
+  transition: background 0.18s var(--ds-ease-in-out), box-shadow 0.18s var(--ds-ease-in-out),
+    color 0.18s var(--ds-ease-in-out);
 }
 
-/* The gelatin body: a specular sweep, brightest at the lit corner and thinning
-   towards the far edge, so the block has a top and a bottom instead of a flat
-   wash. Pointer-transparent — it must never eat a row click. */
-[data-dsh-float] [role='treeitem'][aria-selected='true']::before,
-[data-dsh-float] [class*='sidebarCol'] [aria-current='page']::before {
+[data-dsh-float] [role='treeitem'][aria-selected='true'] :is(span, p, a),
+[data-dsh-float] [class*='sidebarCol'] [aria-current='page'] :is(span, p, a) {
+  color: inherit !important;
+}
+
+[data-dsh-float] [role='treeitem'][aria-selected='true']::after,
+[data-dsh-float] [class*='sidebarCol'] [aria-current='page']::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
-  pointer-events: none;
+  box-sizing: border-box;
+  padding: 1.5px;
   border-radius: inherit;
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 26%) 0%, rgb(255 255 255 / 6%) 46%, rgb(255 255 255 / 14%) 100%),
-    radial-gradient(120% 90% at 12% 0%, rgb(255 255 255 / 26%), transparent 62%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 58%),
-    inset 0 -2px 6px -2px rgb(255 255 255 / 20%),
-    inset 0 2px 8px -3px rgb(19 45 83 / 12%);
-}
-
-/* Dark appearance: the same body, dimmed — the white sweep at full strength on
-   a navy sidebar reads as a grey sticker. */
-[data-dsh-float] body[data-ds-dark-theme] [role='treeitem'][aria-selected='true']::before,
-[data-dsh-float] body[data-ds-dark-theme] [class*='sidebarCol'] [aria-current='page']::before {
-  background:
-    linear-gradient(145deg, rgb(255 255 255 / 13%) 0%, rgb(255 255 255 / 3%) 46%, rgb(255 255 255 / 7%) 100%),
-    radial-gradient(120% 90% at 12% 0%, rgb(160 200 255 / 15%), transparent 62%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 24%),
-    inset 0 -2px 6px -2px rgb(255 255 255 / 7%),
-    inset 0 2px 8px -3px rgb(0 6 14 / 40%);
+  pointer-events: none;
+  background: linear-gradient(114deg, transparent 16%, rgb(92 156 255 / 0%) 28%, rgb(92 156 255 / 95%) 45%, #ffffff 52%, rgb(92 156 255 / 95%) 59%, transparent 74%);
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: dsh-aqua-edge-flow 2.6s linear infinite;
 }
 
 [data-dsh-float] body[data-ds-dark-theme] [role='treeitem'][aria-selected='true'],
 [data-dsh-float] body[data-ds-dark-theme] [class*='sidebarCol'] [aria-current='page'] {
+  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 7%)) !important;
+  color: #fff !important;
   box-shadow:
-    inset 2px 0 0 var(--dsw-specific-sidebar-nav-item-active-accent, var(--dsw-alias-state-business-primary)),
-    inset 0 1px 0 rgb(255 255 255 / 26%),
-    inset 0 -1px 0 rgb(0 6 14 / 46%),
-    0 2px 12px -2px rgb(0 6 14 / 46%);
+    inset 0 1px 0 rgb(255 255 255 / 36%),
+    inset 0 -1px 0 rgb(255 255 255 / 10%),
+    inset 0 0 0 1px rgb(255 255 255 / 18%),
+    0 2px 10px rgb(0 0 0 / 38%) !important;
 }
 
-/* Squash, overshoot, settle. A single transition cannot produce the rebound:
-   the row has to go PAST its resting size and come back, which only keyframes
-   can express. It runs when a row GAINS the selected attribute (that is when
-   the animation is applied), so the pop belongs to the click. */
-@keyframes dsh-aqua-jelly {
-  0% { transform: scale(0.955); }
-  42% { transform: scale(1.032); }
-  68% { transform: scale(0.994); }
-  86% { transform: scale(1.018); }
-  100% { transform: scale(1.012); }
+/* ---------- Glass capsule travel: a clear capsule slides to the target ----------
+   On a switch the JS controller lays one fixed overlay:
+   · .dsh-aqua-liquid-ghost holds · .dsh-aqua-liquid-rest (the translucent glass
+     capsule body, same recipe as the static selected pill) and · .dsh-aqua-liquid-clear
+     (rim glow + SVG backdrop refraction that bends the labels it passes over).
+   The capsule keeps its size and slides straight along the list with damped
+   spring physics — no swelling, no zooming. The destination's own fill is
+   suppressed until the capsule hands back, so the handoff is seamless. */
+html[data-dsh-aqua] .dsh-aqua-liquid-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
 }
 
-/* Users who asked the OS for less motion still get the jelly's colour and
-   depth, just not the bounce. */
-@media (prefers-reduced-motion: reduce) {
-  [data-dsh-float] [role='treeitem'][aria-selected='true'],
-  [data-dsh-float] [class*='sidebarCol'] [aria-current='page'] {
-    animation: none;
-    transform: none;
-  }
+/* Rest face of the lens — identical to the static selected pill, so the handoff
+   at start (over the outgoing pill) and at the end (over the incoming pill)
+   is seamless. Faded out by the controller while the clear lens is open. */
+html[data-dsh-aqua] .dsh-aqua-liquid-rest {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 42%), rgb(255 255 255 / 24%));
+  -webkit-backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) * 0.55)) saturate(1.15);
+  backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) * 0.55)) saturate(1.15);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    inset 0 -1px 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 1px rgb(255 255 255 / 48%),
+    0 2px 10px rgb(19 45 83 / 16%);
+}
+
+html[data-dsh-aqua] .dsh-aqua-liquid-rest::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(114deg, transparent 16%, rgb(92 156 255 / 0%) 28%, rgb(92 156 255 / 95%) 45%, #ffffff 52%, rgb(92 156 255 / 95%) 59%, transparent 74%);
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: dsh-aqua-edge-flow 2.6s linear infinite;
+}
+
+html[data-dsh-aqua] body[data-ds-dark-theme] .dsh-aqua-liquid-rest {
+  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 7%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 36%),
+    inset 0 -1px 0 rgb(255 255 255 / 10%),
+    inset 0 0 0 1px rgb(255 255 255 / 18%),
+    0 2px 10px rgb(0 0 0 / 38%);
+}
+
+/* Clear travelling lens (LeiBox GlassTabs): brighter rim, soft inner glow,
+   and a backdrop pass that bends the labels it slides over. `data-warp="1"`
+   swaps the plain blur for the SVG displacement map when the runtime built it. */
+html[data-dsh-aqua] .dsh-aqua-liquid-clear {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  border: 1px solid rgb(255 255 255 / 52%);
+  background:
+    radial-gradient(120% 140% at 28% 0%, rgb(255 255 255 / 14%), transparent 48%),
+    linear-gradient(180deg, rgb(255 255 255 / 4%), rgb(255 255 255 / 0%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    inset 0 -1px 0 rgb(255 255 255 / 24%),
+    inset 0 0 16px rgb(255 255 255 / 14%),
+    0 12px 26px -10px rgb(0 0 0 / 38%),
+    0 0 0 1px rgb(255 255 255 / 12%);
+  backdrop-filter: blur(0.35px) saturate(1.3) brightness(1.06);
+}
+
+html[data-dsh-aqua] .dsh-aqua-liquid-clear[data-warp='1'] {
+  backdrop-filter: url(#dsh-aqua-lens-warp) blur(0.35px) saturate(1.3) brightness(1.06);
+}
+
+html[data-dsh-aqua] body[data-ds-dark-theme] .dsh-aqua-liquid-clear {
+  border-color: rgb(255 255 255 / 32%);
+  background:
+    radial-gradient(120% 140% at 28% 0%, rgb(255 255 255 / 12%), transparent 48%),
+    linear-gradient(180deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 0%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 46%),
+    inset 0 -1px 0 rgb(255 255 255 / 12%),
+    inset 0 0 16px rgb(160 200 255 / 10%),
+    0 12px 26px -10px rgb(0 0 0 / 58%),
+    0 0 0 1px rgb(255 255 255 / 8%);
+}
+
+@keyframes dsh-aqua-edge-flow {
+  0% { background-position: 140% 0; }
+  100% { background-position: -40% 0; }
+}
+
+/* While the ghost carries the pill, the destination row draws nothing. */
+[data-dsh-aqua-liquid-target],
+[data-dsh-float] [data-dsh-aqua-liquid-target],
+[data-dsh-float] [class*='sidebarCol'] [data-dsh-aqua-liquid-target] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-dsh-float] body[data-ds-dark-theme] [data-dsh-aqua-liquid-target],
+[data-dsh-float] body[data-ds-dark-theme] [class*='sidebarCol'] [data-dsh-aqua-liquid-target] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-dsh-aqua-liquid-target]::before,
+[data-dsh-aqua-liquid-target]::after {
+  content: none !important;
+  animation: none !important;
+  opacity: 0 !important;
 }
 
 /* ---------- Hover light: buttons and menu cells answer with a soft blue ring. ---------- */
@@ -2095,9 +2215,8 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
    A brand-new session (hero phase) stays sharp: the welcome screen keeps only
    the sidebar / header / composer glass. ---------- */
-[data-dsh-aqua] :is([data-dsh-center], [class*='centerCol'])::before {
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur-chat, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.04);
-}
+/* Base (conversation route) values live on the column above; the menu rules
+   below swap them to the pages blur knob. */
 
 /* Menu page on screen: the sidebar's own state is the source of truth.
    The 设置 dialog is matched anywhere in the document — the host portals it, and
@@ -2106,10 +2225,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    dialog, so a confirm popup does not switch the column over.
    (0,3,1)+ beats the transcript rule's (0,3,0) above, so no !important is
    needed and a future host rule still wins its own fights.) */
-[data-dsh-aqua]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol'])::before,
-[data-dsh-aqua]:has([data-shortcut-modal='settings']) :is([data-dsh-center], [class*='centerCol'])::before,
-[data-dsh-aqua] :is([data-dsh-center], [class*='centerCol']):not(:has([data-conversation-scroll]))::before {
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur-pages, 14px) * var(--dsh-aqua-glass-scale, 1))) saturate(1.04);
+[data-dsh-aqua]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol']),
+[data-dsh-aqua]:has([data-shortcut-modal='settings']) :is([data-dsh-center], [class*='centerCol']),
+[data-dsh-aqua] :is([data-dsh-center], [class*='centerCol']):not(:has([data-conversation-scroll])) {
+  --dsh-aqua-sheet-blur: var(--dsh-aqua-blur-pages, 14px);
+  --dsh-aqua-sheet-veil: var(--dsh-aqua-pages-veil, var(--dsh-aqua-chat-white, 0));
 }
 
 /* New session / welcome page: no blur on the column itself. */
@@ -2377,4 +2497,12 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 [data-dsh-aqua] .xterm {
   color: var(--dsh-aqua-scope-terminal-ink, inherit);
   font-weight: var(--dsh-aqua-scope-terminal-weight, inherit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dsh-float] [role='treeitem'][aria-selected='true']::after,
+  [data-dsh-float] [class*='sidebarCol'] [aria-current='page']::after,
+  html[data-dsh-aqua] .dsh-aqua-liquid-rest::after {
+    animation: none;
+  }
 }

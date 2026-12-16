@@ -361,9 +361,11 @@ body[data-ds-dark-theme] .slider::-webkit-slider-thumb {
 }
 
 .number {
-  width: 56px;
+  /* Trimmed to two thirds of its old width so the slider gets the freed span;
+     the control column stays right-aligned. */
+  width: 38px;
   height: 26px;
-  padding: 0 8px;
+  padding: 0 5px;
   border: 0;
   border-radius: 9px;
   background: color-mix(in srgb, #fff calc(26% * var(--dsh-aqua-frost, 1)), transparent);
@@ -1117,10 +1119,11 @@ body[data-ds-dark-theme] .importBtn {
   flex: 1;
   min-width: 0;
   display: grid;
-  /* Four columns: 17 schemes fit in 5 short rows instead of 6 tall ones, and
-     the block stops dominating the tab. The tooltip's inward anchor follows
-     this count automatically (see .paletteCard:nth-child(4n) below). */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Auto columns: four across at the shipped row width (min ~168px, so 4
+     columns fit from ~693px); adds columns (4→5→6…) as the panel widens and
+     collapses cleanly in a small window. `auto-fill` keeps column widths
+     uniform; rows grow and following content follows directly underneath. */
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 7px;
 }
 
@@ -1229,10 +1232,9 @@ body[data-ds-dark-theme] .paletteCard {
   flex: 1;
   min-width: 0;
   display: grid;
-  /* Three columns, not the scheme grid's four: six channels land in two even
-     rows with no empty cell, and each target ends up wider than a scheme card
-     so it reads as a button rather than a swatch. */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Same auto-fill track formula as the palette grid above, so the two grids
+     always line up column-for-column as the panel widens (4→5→6…). */
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 7px;
 }
 
@@ -1293,9 +1295,13 @@ body[data-ds-dark-theme] .paletteCard {
   display: none;
   position: absolute;
   left: 0;
+  right: 0;
   top: calc(100% + 8px);
   z-index: 45;
-  width: 210px;
+  /* Spans the card's own column width (no fixed 210px): with auto-fill column
+     counts there is no fixed "last column" to flip against, so the tooltip
+     stays inside its column and never widens/clips the scroll container. */
+  width: auto;
   padding: 8px 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 10px;
@@ -1304,14 +1310,6 @@ body[data-ds-dark-theme] .paletteCard {
   box-shadow: 0 14px 30px rgb(0 0 0 / 24%);
   pointer-events: none;
   text-align: left;
-}
-
-/* The last card of each row anchors its tooltip to the right edge; otherwise it
-   would spill past the scroll container and spawn a horizontal scrollbar. `4n`
-   tracks `.paletteGrid`'s column count — change both together. */
-.paletteCard:nth-child(4n) > .paletteTip {
-  left: auto;
-  right: 0;
 }
 
 .paletteTipEnd {
@@ -1899,15 +1897,11 @@ body[data-ds-dark-theme] .wallpaperTool:hover:not(:disabled) {
 
 .wallpaperGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three square tiles at the shipped row width (min ~196px, so 3 cols at
+     ~630px+); more columns appear automatically as the pane widens (3→4→5…)
+     and it drops back to 2/1 in a small window. */
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
   gap: 8px;
-}
-
-/* 三列每格至少 88px：容器窄于这个数就降成两列 */
-@container (max-width: 276px) {
-  .wallpaperGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .wallpaperCard {
@@ -2044,4 +2038,77 @@ body[data-ds-dark-theme] .wallpaperAdd:hover:not(:disabled) {
   position: absolute;
   inset: 0;
   background: linear-gradient(140deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 4%));
+}
+
+/* ---------- Row-embedded variants (2026-12 settings redesign) ----------
+   The two-column settings page prints each control's title + hint on the left
+   and puts ONLY the control in the right column. These variants drop the
+   inline label without touching the slider's gradient fill / glow / thumb. */
+.knobBare {
+  width: 100%;
+  gap: 8px;
+}
+.knobBare .sliderWrap {
+  flex: 1;
+  min-width: 0;
+}
+.fontPickerBare {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.fontPickerBare .fontPickerTrigger {
+  flex: 1;
+}
+
+/* Glass switch — the boolean control for settings rows. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #fff calc(18% * var(--dsh-aqua-frost, 1)), transparent);
+  background: color-mix(in srgb, #0b1524 14%, transparent);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 18%);
+  cursor: pointer;
+  transition: background 0.18s var(--ds-ease-in-out), box-shadow 0.18s var(--ds-ease-in-out), border-color 0.18s var(--ds-ease-in-out);
+}
+body[data-ds-dark-theme] .switch {
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 14%);
+}
+.switchThumb {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #ffffff, #e3edf9);
+  box-shadow: 0 1px 3px rgb(19 45 83 / 30%), inset 0 0 0 1px rgb(255 255 255 / 55%);
+  transition: left 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s var(--ds-ease-in-out);
+}
+.switchOn {
+  background: linear-gradient(180deg, rgb(125 196 255 / 92%), rgb(86 150 245 / 92%));
+  border-color: color-mix(in srgb, #b9e0ff 70%, transparent);
+  box-shadow: 0 0 10px rgb(111 177 255 / 38%), inset 0 1px 0 rgb(255 255 255 / 40%);
+}
+body[data-ds-dark-theme] .switchOn {
+  background: linear-gradient(180deg, rgb(125 196 255 / 88%), rgb(76 136 230 / 90%));
+}
+.switchOn .switchThumb {
+  left: 18px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%), inset 0 0 0 1px rgb(255 255 255 / 70%);
+}
+.switch:hover {
+  border-color: color-mix(in srgb, #b9dcff 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switchThumb {
+    transition: none;
+  }
 }

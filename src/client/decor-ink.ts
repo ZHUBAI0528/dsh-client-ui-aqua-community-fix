@@ -21,13 +21,23 @@ export interface DecorInkPreset {
   dark: string
 }
 
-/** The pickable decor inks, "follow the scheme" first. */
+/** The pickable decor inks, "follow the scheme" first. Coverage mirrors the
+ *  text-colour presets: every hue family on the circle, each with its own
+ *  light/dark pair so the decorations stay legible on both schemes. */
 export const DECOR_INKS: readonly DecorInkPreset[] = [
   { id: '', zh: '跟随方案', en: 'Follow scheme', light: '', dark: '' },
   { id: 'cyan', zh: '深海青', en: 'Deep cyan', light: '#2F6F8F', dark: '#8FD6F0' },
-  { id: 'violet', zh: '星云紫', en: 'Nebula violet', light: '#5B4B9E', dark: '#BFA8FF' },
-  { id: 'rose', zh: '珊瑚粉', en: 'Coral rose', light: '#A85A6B', dark: '#FFB3C1' },
+  { id: 'blue', zh: '海蓝', en: 'Sea blue', light: '#2C5FA8', dark: '#8FC0FF' },
+  { id: 'sky', zh: '天青', en: 'Sky', light: '#1F7A97', dark: '#86DEFA' },
+  { id: 'teal', zh: '湖绿', en: 'Lagoon', light: '#1B7268', dark: '#84E2D6' },
   { id: 'mint', zh: '薄荷绿', en: 'Mint', light: '#3F7F6B', dark: '#9FE8CF' },
+  { id: 'green', zh: '松绿', en: 'Pine', light: '#2C7A5B', dark: '#86D9B4' },
+  { id: 'olive', zh: '橄榄', en: 'Olive', light: '#5E6B1E', dark: '#CBDD85' },
+  { id: 'amber', zh: '琥珀', en: 'Amber', light: '#8A5A12', dark: '#F0C27A' },
+  { id: 'orange', zh: '赤橙', en: 'Ember', light: '#9A4A16', dark: '#FFB483' },
+  { id: 'rose', zh: '珊瑚粉', en: 'Coral rose', light: '#A85A6B', dark: '#FFB3C1' },
+  { id: 'violet', zh: '星云紫', en: 'Nebula violet', light: '#5B4B9E', dark: '#BFA8FF' },
+  { id: 'plum', zh: '梅紫', en: 'Plum', light: '#7A2166', dark: '#F5A0DF' },
   { id: 'sand', zh: '暖砂', en: 'Warm sand', light: '#9A7B43', dark: '#F0D8A8' },
   { id: 'steel', zh: '钢灰', en: 'Steel grey', light: '#5A6472', dark: '#C6D2E0' },
 ]

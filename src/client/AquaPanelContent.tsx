@@ -1,21 +1,24 @@
 /**
- * Aqua glass-theme control body, shared by the sidebar panel page.
+ * Aqua glass-theme control body — two-column settings page (2026-12 redesign).
  *
- * Layout: a fixed appearance row (the same light/dark/system switch as
- * 设置 → 外观) followed by collapsible groups — glass material, background,
- * fonts, decorations. Font family / size / weight / colour-scheme settings each
- * carry a reset button and a hover preview so the effect is visible before the
- * value is committed.
+ * Left: a sticky category nav (5 task groups, scroll-spy) that replaces the
+ * old six-tab horizontal bar. Right: cards of uniform setting rows — title +
+ * one-line hint on the left, control column on the right (slider + value +
+ * reset, segmented, select, dots, switch, font picker, or a full-width block).
  *
- * Every write goes straight through to the layer, so the skin moves live.
+ * Every write still goes straight through to the layer, so the skin moves live.
+ * The reusable control visuals (slider gradient / glow / thumb, jelly chips,
+ * wallpaper grid, palette cards) are inherited from AquaControls, not
+ * reimplemented here.
  */
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { IconCheckOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Collapsible, ColorDots, fileToDataUrl, FontPicker, Knob, PalettePicker, PreviewBubble, ResetButton, Segmented, TabBar, ValueSelect, WeightSelect,
+  ColorDots, fileToDataUrl, FontPicker, Knob, PalettePicker, PreviewBubble, ResetButton, Segmented, Switch, ValueSelect, WeightSelect,
   type FontPickerOption,
 } from './AquaControls.tsx'
-import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, PALETTE_CHANNELS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
+import { CHAT_COLORS, CODE_FONT_PRESETS, findPalette, HINT_COLORS, PALETTE_CHANNELS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
 import { DECOR_INKS } from './decor-ink.ts'
 import { deleteImportedFont, ensureImportedFontFaces, FontImportError, releaseImportedFont, saveImportedFont, verifyImportedFont, type ImportedFont } from './font-store.ts'
 import { loadImageBlob, loadVideoCover } from './wallpaper-store.ts'
@@ -23,6 +26,8 @@ import { BUILTIN_WALLPAPERS } from './builtin-wallpapers.ts'
 import type { AquaRowState } from './settings-store.ts'
 import { isChineseLocale, type AquaLocaleKey } from './locales.ts'
 import css from './AquaAppearanceRow.module.css'
+import s from './AquaSettings.module.css'
+import { playLiquidIndicator } from './liquid-pill.ts'
 
 /** Font-weight stops: these sliders move in 100s, there is nothing in between. */
 const WEIGHT_TICKS = [300, 400, 500, 600, 700, 800] as const
@@ -32,6 +37,187 @@ const HINT_OPACITY_STEPS = [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]
 
 /** How many user videos the backdrop list holds (mirrors the layer's cap). */
 const MAX_CUSTOM_VIDEOS = 3
+
+/* ------------------------------------------------------------------ 设置页分类 */
+
+/** The five setting sections, in scroll order. */
+const SECTION_ORDER = ['appearance', 'glass', 'background', 'typography', 'regions', 'decor'] as const
+
+/** One section id. */
+type PanelSection = typeof SECTION_ORDER[number]
+
+/** localStorage key holding the section to reopen on (new key, old Tab key migrated). */
+const PANEL_SECTION_KEY = 'dsh.ui-aqua.panelSection'
+/** Key the old six-tab bar used — still read once so upgrades never land nowhere. */
+const LEGACY_PANEL_TAB_KEY = 'dsh.ui-aqua.panelTab'
+
+/** Old six-tab ids → the new category that owns their content. */
+const LEGACY_TAB_MAP: Record<string, PanelSection> = {
+  glass: 'glass',
+  background: 'background',
+  fonts: 'typography',
+  colors: 'appearance',
+  regions: 'regions',
+  decor: 'decor',
+}
+
+/** One section's nav/title/description metadata. */
+interface SectionMeta {
+  id: PanelSection
+  label: string
+  title: string
+  desc: string
+  icon: ReactNode
+}
+
+/**
+ * The section the panel was last left on. Prefers the new key, then maps an old
+ * `panelTab` value into its new home (fonts/colors/regions all became 文字).
+ * @returns the section to open with (defaults to 玻璃材质).
+ */
+function readPanelSection(): PanelSection {
+  try {
+    const raw = localStorage.getItem(PANEL_SECTION_KEY)
+    if (raw !== null && (SECTION_ORDER as readonly string[]).includes(raw)) return raw as PanelSection
+    const legacy = localStorage.getItem(LEGACY_PANEL_TAB_KEY)
+    if (legacy !== null && LEGACY_TAB_MAP[legacy] !== undefined) {
+      const mapped = LEGACY_TAB_MAP[legacy]
+      localStorage.setItem(PANEL_SECTION_KEY, mapped)
+      return mapped
+    }
+  } catch {
+    /* storage-less profile still works for this session */
+  }
+  return 'glass'
+}
+
+/** Persist the active section so the next open lands on it. */
+function writePanelSection(section: PanelSection): void {
+  try {
+    localStorage.setItem(PANEL_SECTION_KEY, section)
+  } catch {
+    /* a storage-less profile still works */
+  }
+}
+
+/* ------------------------------------------------------------------ 导航图标 */
+
+function IconSun() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" />
+    </svg>
+  )
+}
+
+function IconGlass() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M12 3l7 4v10l-7 4-7-4V7l7-4z" />
+      <path d="M12 12l7-4M12 12v9M12 12L5 8" />
+    </svg>
+  )
+}
+
+function IconImage() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="M21 15l-5-5L5 20" />
+    </svg>
+  )
+}
+
+function IconType() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M5 6V4h14v2M12 4v16M9 20h6" />
+    </svg>
+  )
+}
+
+function IconSparkle() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+      <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" />
+    </svg>
+  )
+}
+
+function IconLayout() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M3 9h18M9 9v11" />
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ 设置行壳 */
+
+interface SettingRowProps {
+  /** Row title (localized). */
+  title: string
+  /** One-line explanation; omitted for self-evident rows. */
+  hint?: string
+  /** Control(s) for the right column. */
+  control: ReactNode
+  /** Optional reset affordance shown after the control (or beside the title when stacked). */
+  reset?: ReactNode
+  /** Stacked variant: title+hint on top, control full width below (palette grid / channels). */
+  stacked?: boolean
+  /** Hover preview bubble (rendered as a direct child so the control stylesheet can show it). */
+  preview?: ReactNode
+}
+
+/**
+ * One uniform setting row. The hover-preview bubble anchors to `.fieldRow`, so
+ * the row root keeps that class from the shared control stylesheet.
+ */
+function SettingRow({ title, hint, control, reset, stacked = false, preview }: SettingRowProps) {
+  if (stacked) {
+    return (
+      <div className={`${css.fieldRow} ${s.row} ${s.rowStacked}`}>
+        <div className={s.rowTop}>
+          <div className={s.rowText}>
+            <div className={s.rowTitle}>{title}</div>
+            {hint !== undefined && hint !== '' && <div className={s.rowHint}>{hint}</div>}
+          </div>
+          {reset !== undefined && <div className={s.rowCtl}>{reset}</div>}
+        </div>
+        <div className={s.rowWide}>{control}</div>
+        {preview}
+      </div>
+    )
+  }
+  return (
+    <div className={`${css.fieldRow} ${s.row}`}>
+      <div className={s.rowText}>
+        <div className={s.rowTitle}>{title}</div>
+        {hint !== undefined && hint !== '' && <div className={s.rowHint}>{hint}</div>}
+      </div>
+      <div className={s.rowCtl}>
+        {control}
+        {reset}
+      </div>
+      {preview}
+    </div>
+  )
+}
+
+/** Reset affordance that stays dim until the row deviates from its default. */
+function RowReset({ dirty, onClick, label, title }: {
+  dirty: boolean
+  onClick: () => void
+  label: string
+  title: string
+}) {
+  const button = <ResetButton label={label} title={title} onClick={onClick} />
+  return dirty ? button : <span className={s.resetIdle}>{button}</span>
+}
 
 /* ------------------------------------------------------------------ 壁纸网格 */
 
@@ -225,65 +411,7 @@ function useVideoCovers(markers: string[]): Record<string, string> {
   return urls
 }
 
-/**
- * Panel groups, in tab order, with the copy key each one uses. Single source
- * for the tab bar AND for restoring the remembered tab — a group present in one
- * list but not the other would render a dead tab or restore to one.
- */
-const PANEL_TABS = [
-  { id: 'glass', label: 'aqua.materialGroup' },
-  { id: 'background', label: 'aqua.background' },
-  { id: 'fonts', label: 'aqua.typographyGroup' },
-  { id: 'colors', label: 'aqua.colorGroup' },
-  { id: 'regions', label: 'aqua.regionsGroup' },
-  { id: 'decor', label: 'aqua.decorGroup' },
-] as const satisfies ReadonlyArray<{ id: string, label: AquaLocaleKey }>
-
-/** One selectable group page. */
-type PanelTab = typeof PANEL_TABS[number]['id']
-
-/** localStorage key holding the tab to reopen on. */
-const PANEL_TAB_KEY = 'dsh.ui-aqua.panelTab'
-
-/**
- * The group the panel was last left on. Unknown ids (an older/newer build, a
- * hand-edited key) fall back to 背景 instead of rendering nothing.
- * @returns the tab to open with.
- */
-function readPanelTab(): PanelTab {
-  try {
-    const raw = localStorage.getItem(PANEL_TAB_KEY)
-    const hit = PANEL_TABS.find(item => item.id === raw)
-    return hit?.id ?? 'background'
-  } catch {
-    return 'background'
-  }
-}
-
-/** Persist the group so the next open lands on it. */
-function writePanelTab(tab: PanelTab): void {
-  try {
-    localStorage.setItem(PANEL_TAB_KEY, tab)
-  } catch {
-    /* a storage-less profile still works for this session */
-  }
-}
-
-/** Detect if running in Electron renderer. */
-function isElectron(): boolean {
-  try {
-    // @ts-expect-error - process may not exist in browser
-    return typeof process !== 'undefined' && !!process.versions?.electron
-  } catch {
-    return false
-  }
-}
-
-/** Check if File System Access API is truly available (not just polyfilled). */
-function hasNativeFileSystemAccess(): boolean {
-  if (isElectron()) return false
-  return typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function'
-}
+/* ------------------------------------------------------------------ 注入面 */
 
 /** Injected business face: every knob write except the master switch. */
 export interface AquaPanelContentInjected {
@@ -324,6 +452,8 @@ export interface AquaPanelContentInjected {
   /** Set the wallpaper text halo. */
   setTextHalo: (value: boolean) => void
   setSpotlight: (value: boolean) => void
+  /** Pick the spotlight glow colour source (fluid hue / palette accent). */
+  setSpotlightSource: (value: 'fluid' | 'palette') => void
   setSubmenuHold: (value: boolean) => void
   setMenuOpacity: (value: number) => void
   setChatAlpha: (value: number) => void
@@ -357,6 +487,8 @@ export interface AquaPanelContentInjected {
   resetLineHeight: () => void
   resetWeights: () => void
   resetPalette: () => void
+  /** Restore every glass-theme setting to its shipped default. */
+  resetAll: () => void
   /* ---------- Appearance ---------- */
   /** Light / dark / system — the same switch as 设置 → 外观. */
   setThemePreference: (id: 'light' | 'dark' | 'system') => void
@@ -409,111 +541,111 @@ export type AquaPanelContentComponentProps =
   }
 
 /**
- * Render the Aqua knob body.
+ * Render the Aqua settings body.
  * @param props - composed slot props.
- * @returns the control groups.
+ * @returns the two-column settings page.
  */
 export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSubmenuHold, setMenuOpacity,
-    setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSpotlightSource, setSubmenuHold, setMenuOpacity,
+    setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness,
     setFontText, setFontCode, setFontTerminal, setScopeCodeInk, setScopeCodeWeight, setScopeTerminalInk, setScopeTerminalWeight, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
-    resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
+    resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetWeights, resetPalette, resetAll,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
     setBlurChat, setBlurPages, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
   } = props
 
-  const blur = useStore(s => s.blur)
-  const frost = useStore(s => s.frost)
-  const glassBrightnessLight = useStore(s => s.glassBrightnessLight)
-  const glassBrightnessDark = useStore(s => s.glassBrightnessDark)
-  const fluidHue = useStore(s => s.fluidHue)
-  const fluidDepth = useStore(s => s.fluidDepth)
-  const bgBrightnessLight = useStore(s => s.bgBrightnessLight)
-  const bgBrightnessDark = useStore(s => s.bgBrightnessDark)
-  const bgBrightnessImageLight = useStore(s => s.bgBrightnessImageLight)
-  const bgBrightnessImageDark = useStore(s => s.bgBrightnessImageDark)
-  const bgBrightnessVideoLight = useStore(s => s.bgBrightnessVideoLight)
-  const bgBrightnessVideoDark = useStore(s => s.bgBrightnessVideoDark)
-  const dark = useStore(s => s.dark)
-  const background = useStore(s => s.background)
-  const video = useStore(s => s.video)
-  const customImages = useStore(s => s.customImages)
-  const customVideos = useStore(s => s.customVideos)
+  const blur = useStore(state => state.blur)
+  const frost = useStore(state => state.frost)
+  const glassBrightnessLight = useStore(state => state.glassBrightnessLight)
+  const glassBrightnessDark = useStore(state => state.glassBrightnessDark)
+  const fluidHue = useStore(state => state.fluidHue)
+  const fluidDepth = useStore(state => state.fluidDepth)
+  const bgBrightnessLight = useStore(state => state.bgBrightnessLight)
+  const bgBrightnessDark = useStore(state => state.bgBrightnessDark)
+  const bgBrightnessImageLight = useStore(state => state.bgBrightnessImageLight)
+  const bgBrightnessImageDark = useStore(state => state.bgBrightnessImageDark)
+  const bgBrightnessVideoLight = useStore(state => state.bgBrightnessVideoLight)
+  const bgBrightnessVideoDark = useStore(state => state.bgBrightnessVideoDark)
+  const dark = useStore(state => state.dark)
+  const background = useStore(state => state.background)
+  const video = useStore(state => state.video)
+  const customImages = useStore(state => state.customImages)
+  const customVideos = useStore(state => state.customVideos)
   const imageUrls = useMarkerUrls(customImages)
   const videoCovers = useVideoCovers(customVideos)
-  const whale = useStore(s => s.whale)
-  const critters = useStore(s => s.critters)
-  const mesh = useStore(s => s.mesh)
-  const meshDensity = useStore(s => s.meshDensity)
-  const meshScale = useStore(s => s.meshScale)
-  const meshInk = useStore(s => s.meshInk)
-  const whaleSize = useStore(s => s.whaleSize)
-  const whaleOpacity = useStore(s => s.whaleOpacity)
-  const whaleInk = useStore(s => s.whaleInk)
-  const crittersDensity = useStore(s => s.crittersDensity)
-  const crittersScale = useStore(s => s.crittersScale)
-  const critterInk = useStore(s => s.critterInk)
-  const textHalo = useStore(s => s.textHalo)
-  const spotlight = useStore(s => s.spotlight)
-  const submenuHold = useStore(s => s.submenuHold)
-  const menuOpacity = useStore(s => s.menuOpacity)
-  const wallpaper = useStore(s => s.wallpaper)
-  const wallpaperBlur = useStore(s => s.wallpaperBlur)
-  const wallpaperFrost = useStore(s => s.wallpaperFrost)
-  const videoBlur = useStore(s => s.videoBlur)
-  const videoBrightness = useStore(s => s.videoBrightness)
-  const fontText = useStore(s => s.fontText)
-  const fontCode = useStore(s => s.fontCode)
-  const fontTerminal = useStore(s => s.fontTerminal)
-  const scopeCodeInk = useStore(s => s.scopeCodeInk)
-  const scopeCodeWeight = useStore(s => s.scopeCodeWeight)
-  const scopeTerminalInk = useStore(s => s.scopeTerminalInk)
-  const scopeTerminalWeight = useStore(s => s.scopeTerminalWeight)
-  const fontSizeText = useStore(s => s.fontSizeText)
-  const fontSizeCode = useStore(s => s.fontSizeCode)
-  const fontSizeTerminal = useStore(s => s.fontSizeTerminal)
-  const lineHeight = useStore(s => s.lineHeight)
-  const weightBody = useStore(s => s.weightBody)
-  const weightHeading = useStore(s => s.weightHeading)
-  const palette = useStore(s => s.palette)
-  const paletteOff = useStore(s => s.paletteOff)
+  const whale = useStore(state => state.whale)
+  const critters = useStore(state => state.critters)
+  const mesh = useStore(state => state.mesh)
+  const meshDensity = useStore(state => state.meshDensity)
+  const meshScale = useStore(state => state.meshScale)
+  const meshInk = useStore(state => state.meshInk)
+  const whaleSize = useStore(state => state.whaleSize)
+  const whaleOpacity = useStore(state => state.whaleOpacity)
+  const whaleInk = useStore(state => state.whaleInk)
+  const crittersDensity = useStore(state => state.crittersDensity)
+  const crittersScale = useStore(state => state.crittersScale)
+  const critterInk = useStore(state => state.critterInk)
+  const textHalo = useStore(state => state.textHalo)
+  const spotlight = useStore(state => state.spotlight)
+  const spotlightSource = useStore(state => state.spotlightSource)
+  const submenuHold = useStore(state => state.submenuHold)
+  const menuOpacity = useStore(state => state.menuOpacity)
+  const wallpaper = useStore(state => state.wallpaper)
+  const wallpaperBlur = useStore(state => state.wallpaperBlur)
+  const wallpaperFrost = useStore(state => state.wallpaperFrost)
+  const videoBlur = useStore(state => state.videoBlur)
+  const videoBrightness = useStore(state => state.videoBrightness)
+  const fontText = useStore(state => state.fontText)
+  const fontCode = useStore(state => state.fontCode)
+  const fontTerminal = useStore(state => state.fontTerminal)
+  const scopeCodeInk = useStore(state => state.scopeCodeInk)
+  const scopeCodeWeight = useStore(state => state.scopeCodeWeight)
+  const scopeTerminalInk = useStore(state => state.scopeTerminalInk)
+  const scopeTerminalWeight = useStore(state => state.scopeTerminalWeight)
+  const fontSizeText = useStore(state => state.fontSizeText)
+  const fontSizeCode = useStore(state => state.fontSizeCode)
+  const fontSizeTerminal = useStore(state => state.fontSizeTerminal)
+  const lineHeight = useStore(state => state.lineHeight)
+  const weightBody = useStore(state => state.weightBody)
+  const weightHeading = useStore(state => state.weightHeading)
+  const palette = useStore(state => state.palette)
+  const paletteOff = useStore(state => state.paletteOff)
   const paletteChannelsOff = paletteOff === '' ? [] : paletteOff.split(',')
-  const preference = useStore(s => s.preference)
-  const weightBodySidebar = useStore(s => s.weightBodySidebar)
-  const weightHeadingSidebar = useStore(s => s.weightHeadingSidebar)
-  const weightBodyHeader = useStore(s => s.weightBodyHeader)
-  const weightHeadingHeader = useStore(s => s.weightHeadingHeader)
-  const weightBodyChat = useStore(s => s.weightBodyChat)
-  const weightHeadingChat = useStore(s => s.weightHeadingChat)
-  const weightBodyComposer = useStore(s => s.weightBodyComposer)
-  const weightHeadingComposer = useStore(s => s.weightHeadingComposer)
-  const hintWeight = useStore(s => s.hintWeight)
-  const hintOpacity = useStore(s => s.hintOpacity)
-  const hintFont = useStore(s => s.hintFont)
-  const hintColor = useStore(s => s.hintColor)
-  const blurChat = useStore(s => s.blurChat)
-  const blurPages = useStore(s => s.blurPages)
-  const hintWeightSidebar = useStore(s => s.hintWeightSidebar)
-  const hintOpacitySidebar = useStore(s => s.hintOpacitySidebar)
-  const hintColorSidebar = useStore(s => s.hintColorSidebar)
-  const hintWeightHeader = useStore(s => s.hintWeightHeader)
-  const hintOpacityHeader = useStore(s => s.hintOpacityHeader)
-  const hintColorHeader = useStore(s => s.hintColorHeader)
-  const hintWeightChat = useStore(s => s.hintWeightChat)
-  const hintOpacityChat = useStore(s => s.hintOpacityChat)
-  const hintColorChat = useStore(s => s.hintColorChat)
-  const hintWeightComposer = useStore(s => s.hintWeightComposer)
-  const hintOpacityComposer = useStore(s => s.hintOpacityComposer)
-  const hintColorComposer = useStore(s => s.hintColorComposer)
-  const chatColor = useStore(s => s.chatColor)
-  const locale = useStore(s => s.locale)
+  const preference = useStore(state => state.preference)
+  const weightBodySidebar = useStore(state => state.weightBodySidebar)
+  const weightHeadingSidebar = useStore(state => state.weightHeadingSidebar)
+  const weightBodyHeader = useStore(state => state.weightBodyHeader)
+  const weightHeadingHeader = useStore(state => state.weightHeadingHeader)
+  const weightBodyChat = useStore(state => state.weightBodyChat)
+  const weightHeadingChat = useStore(state => state.weightHeadingChat)
+  const weightBodyComposer = useStore(state => state.weightBodyComposer)
+  const weightHeadingComposer = useStore(state => state.weightHeadingComposer)
+  const hintWeight = useStore(state => state.hintWeight)
+  const hintOpacity = useStore(state => state.hintOpacity)
+  const hintFont = useStore(state => state.hintFont)
+  const hintColor = useStore(state => state.hintColor)
+  const blurChat = useStore(state => state.blurChat)
+  const blurPages = useStore(state => state.blurPages)
+  const hintWeightSidebar = useStore(state => state.hintWeightSidebar)
+  const hintOpacitySidebar = useStore(state => state.hintOpacitySidebar)
+  const hintColorSidebar = useStore(state => state.hintColorSidebar)
+  const hintWeightHeader = useStore(state => state.hintWeightHeader)
+  const hintOpacityHeader = useStore(state => state.hintOpacityHeader)
+  const hintColorHeader = useStore(state => state.hintColorHeader)
+  const hintWeightChat = useStore(state => state.hintWeightChat)
+  const hintOpacityChat = useStore(state => state.hintOpacityChat)
+  const hintColorChat = useStore(state => state.hintColorChat)
+  const hintWeightComposer = useStore(state => state.hintWeightComposer)
+  const hintOpacityComposer = useStore(state => state.hintOpacityComposer)
+  const hintColorComposer = useStore(state => state.hintColorComposer)
+  const chatColor = useStore(state => state.chatColor)
+  const locale = useStore(state => state.locale)
 
-  /** Read a picked image, store it as a user wallpaper, and make it current.
-   *  `fileToDataUrl` downscales to ≤1920px and rejects oversize/undecodable files. */
+  /** Read a picked image, store it as a user wallpaper, and make it current. */
   const applyImage = (file: File): void => {
     void fileToDataUrl(file)
       .then(async (dataUrl) => {
@@ -537,41 +669,39 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const videoRef = useRef<HTMLInputElement | null>(null)
   const fontFileRef = useRef<HTMLInputElement | null>(null)
   const [importedFonts, setImportedFonts] = useState<ImportedFont[]>([])
-  /* Card-style tab switcher: exactly one group page is mounted at a time, and
-     the choice is remembered — reopening lands on the group the user was last
-     in instead of always snapping back to 背景. */
-  const [tab, setTab] = useState<PanelTab>(readPanelTab)
-  const selectTab = (next: PanelTab): void => {
-    setTab(next)
-    writePanelTab(next)
-  }
-  /* Fold flags for the nested region cards. The top-level groups are not
-     collapsible: the tab bar already shows exactly one of them, so their
-     headers are hidden and an `open` flag there could never be read. */
   const [openRegionMap, setOpenRegionMap] = useState<Record<string, boolean>>({})
 
+  /* ---------- 两栏导航：一次只展示一个分类，点击切换并回到顶部 ---------- */
+  const [section, setSection] = useState<PanelSection>(readPanelSection)
+  const settingsRef = useRef<HTMLDivElement | null>(null)
+  const navButtonRefs = useRef<Record<PanelSection, HTMLButtonElement | null>>({
+    appearance: null,
+    glass: null,
+    background: null,
+    typography: null,
+    regions: null,
+    decor: null,
+  })
+  const mainRef = useRef<HTMLDivElement | null>(null)
 
-  // 背景亮度 uses the same symmetric scale as 玻璃亮度: 0 is the neutral middle,
-  // left dims, right brightens. Both appearances span the whole range, so the
-  // knob no longer swaps halves when 外观 flips — only which stored value it
-  // edits changes.
-  // Each appearance keeps its own glass-brightness value, and the background
-  // brightness is kept per backdrop source as well — the slider always edits the
-  // slot it is showing.
+  /** Switch to one category (never auto-advances on scroll) and bring the detail pane to the top. */
+  const jumpTo = (id: PanelSection): void => {
+    setSection(id)
+    writePanelSection(id)
+    window.requestAnimationFrame(() => {
+      mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    })
+  }
+
+  /* ---------- 外观 / 排版 helpers ---------- */
   const glassBrightness = dark ? glassBrightnessDark : glassBrightnessLight
   const bgBrightness = background === 'image'
     ? (dark ? bgBrightnessImageDark : bgBrightnessImageLight)
     : background === 'video'
       ? (dark ? bgBrightnessVideoDark : bgBrightnessVideoLight)
       : (dark ? bgBrightnessDark : bgBrightnessLight)
-
-  /* ---------- Typography helpers ---------- */
-
-  // The host reports its language id through the locale service; the panel copy
-  // comes from the dictionary, so the font names follow the same switch.
   const chinese = isChineseLocale(locale)
 
-  // Booting the panel restores every imported @font-face and lists them.
   useEffect(() => {
     let cancelled = false
     void ensureImportedFontFaces()
@@ -582,7 +712,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
   const optionLabel = (preset: { zh: string, en: string }): string => (chinese ? preset.zh : preset.en)
 
-  /** Imported faces join both pickers under their real family name. */
   const toImportedOptions = (): Array<{
     id: string
     zh: string
@@ -604,13 +733,9 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const textFontOptions = [...TEXT_FONT_PRESETS, ...toImportedOptions()]
   const codeFontOptions = [...CODE_FONT_PRESETS, ...toImportedOptions()]
 
-  /** Resolve a picker id back to the CSS stack it carries. */
   const stackOf = (list: typeof textFontOptions, id: string): string => list.find(option => option.id === id)?.stack ?? ''
-
-  /** The picker id for a stored stack (imported faces included). */
   const idOf = (list: typeof textFontOptions, stack: string): string => list.find(option => option.stack === stack)?.id ?? 'theme'
 
-  /** Build the picker rows for one role (badge + delete only on imported faces). */
   const pickerOptions = (list: typeof textFontOptions): FontPickerOption[] => list.map((option) => {
     const imported = 'badge' in option && typeof option.badge === 'string'
     const removable = 'onDelete' in option && typeof option.onDelete === 'function'
@@ -622,7 +747,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     }
   })
 
-  /** Turn a rejected import into the sentence that explains it. */
   const importFailureText = (error: unknown): string => {
     if (error instanceof FontImportError) {
       if (error.reason === 'empty') return t('aqua.fontImportEmpty')
@@ -639,16 +763,11 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
       try {
         const saved = await saveImportedFont(file)
         setImportedFonts(await ensureImportedFontFaces())
-        // `@font-face` failures are silent: confirm the browser really resolved
-        // the family before claiming success and switching the body font to it.
         if (!await verifyImportedFont(saved.family)) {
           window.alert(t('aqua.fontImportBroken'))
           return
         }
-        // Picking it right away is the whole point of importing one.
         setFontText(`"${saved.family}"`)
-        // The popup must say WHERE it landed: body font only, code needs the
-        // other picker.
         window.alert(`${t('aqua.importOkTitle')}：${saved.family}\n\n${t('aqua.importOkBody')}`)
       } catch (error) {
         window.alert(importFailureText(error))
@@ -662,8 +781,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     void (async () => {
       await deleteImportedFont(font.id)
       releaseImportedFont(font.id)
-      // Clear the references too. Leaving them made the picker say "跟随主题"
-      // while the state still pointed at a family that no longer exists.
       if (fontText === stack) resetFontText()
       if (fontCode === stack) resetFontCode()
       if (hintFont === stack) setHintFont('')
@@ -671,7 +788,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     })()
   }
 
-  /** The five glass regions, in reading order, with their live values. */
+  /** The four glass regions, in reading order, with their live values. */
   const regionRows = [
     { key: 'sidebar' as const, label: t('aqua.regionSidebar'), body: weightBodySidebar, heading: weightHeadingSidebar, hintW: hintWeightSidebar, hintO: hintOpacitySidebar, hintC: hintColorSidebar },
     { key: 'header' as const, label: t('aqua.regionHeader'), body: weightBodyHeader, heading: weightHeadingHeader, hintW: hintWeightHeader, hintO: hintOpacityHeader, hintC: hintColorHeader },
@@ -685,711 +802,1002 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     ...pickerOptions(textFontOptions).slice(1),
   ]
 
+  /** Visible sections + their copy. */
+  const sections: SectionMeta[] = [
+    { id: 'appearance', label: t('aqua.appearance'), title: t('aqua.appearance'), desc: t('aqua.appearanceSectionDesc'), icon: <IconSun /> },
+    { id: 'glass', label: t('aqua.materialGroup'), title: t('aqua.materialGroup'), desc: t('aqua.glassSectionDesc'), icon: <IconGlass /> },
+    { id: 'background', label: t('aqua.background'), title: t('aqua.background'), desc: t('aqua.backgroundSectionDesc'), icon: <IconImage /> },
+    { id: 'typography', label: t('aqua.navTypography'), title: t('aqua.navTypography'), desc: t('aqua.typographySectionDesc'), icon: <IconType /> },
+    { id: 'regions', label: t('aqua.navRegions'), title: t('aqua.navRegions'), desc: t('aqua.regionsSectionDesc'), icon: <IconLayout /> },
+    { id: 'decor', label: t('aqua.navDecor'), title: t('aqua.navDecor'), desc: t('aqua.decorSectionDesc'), icon: <IconSparkle /> },
+  ]
+  const activeSection = sections.find(item => item.id === section) ?? sections[0]
+
+  /* ---------- 修改计数（导航底部提示 + 分类小蓝点） ---------- */
+  const dirtyAppearance = [
+    palette !== 'ink' && palette !== 'theme',
+    paletteOff !== '',
+    preference !== 'system',
+    chatColor !== '',
+    hintColor !== '',
+    scopeCodeInk !== '',
+    scopeTerminalInk !== '',
+  ].filter(Boolean).length
+  const dirtyGlass = [
+    blur !== 20,
+    frost !== 7,
+    glassBrightnessLight !== 0,
+    glassBrightnessDark !== 0,
+    blurChat !== 14,
+    blurPages !== 14,
+    menuOpacity !== 96,
+    submenuHold !== true,
+    spotlight !== true,
+    spotlightSource !== 'fluid',
+  ].filter(Boolean).length
+  const dirtyBackground = [
+    background !== 'fluid',
+    wallpaper !== '',
+    video !== '',
+    fluidHue !== 320,
+    fluidDepth !== 25,
+    bgBrightnessLight !== 0,
+    bgBrightnessDark !== 0,
+    bgBrightnessImageLight !== 0,
+    bgBrightnessImageDark !== 0,
+    bgBrightnessVideoLight !== 0,
+    bgBrightnessVideoDark !== 0,
+    wallpaperBlur !== 0,
+    wallpaperFrost !== 0,
+    videoBlur !== 6,
+    videoBrightness !== 45,
+    textHalo !== true,
+  ].filter(Boolean).length
+  const dirtyRegions = [
+    weightBodySidebar !== 0,
+    weightHeadingSidebar !== 0,
+    weightBodyHeader !== 0,
+    weightHeadingHeader !== 0,
+    weightBodyChat !== 0,
+    weightHeadingChat !== 0,
+    weightBodyComposer !== 0,
+    weightHeadingComposer !== 0,
+    hintWeightSidebar !== 400,
+    hintOpacitySidebar !== 92,
+    hintColorSidebar !== '',
+    hintWeightHeader !== 400,
+    hintOpacityHeader !== 92,
+    hintColorHeader !== '',
+    hintWeightChat !== 400,
+    hintOpacityChat !== 92,
+    hintColorChat !== '',
+    hintWeightComposer !== 400,
+    hintOpacityComposer !== 92,
+    hintColorComposer !== '',
+  ].filter(Boolean).length
+  const dirtyTypography = [
+    fontText !== '',
+    fontCode !== '',
+    fontTerminal !== '',
+    scopeCodeWeight !== 0,
+    scopeTerminalWeight !== 0,
+    fontSizeText !== 14,
+    fontSizeCode !== 11,
+    fontSizeTerminal !== 13,
+    lineHeight !== 1.5,
+    weightBody !== 400,
+    weightHeading !== 600,
+    hintWeight !== 400,
+    hintOpacity !== 80,
+    hintFont !== '',
+  ].filter(Boolean).length
+  const dirtyDecor = [
+    whale !== true,
+    whaleSize !== 100,
+    whaleOpacity !== 100,
+    whaleInk !== '',
+    critters !== true,
+    crittersDensity !== 60,
+    crittersScale !== 100,
+    critterInk !== '',
+    mesh !== true,
+    meshDensity !== 70,
+    meshScale !== 100,
+    meshInk !== '',
+  ].filter(Boolean).length
+  const dirtyBySection: Record<PanelSection, boolean> = {
+    appearance: dirtyAppearance > 0,
+    glass: dirtyGlass > 0,
+    background: dirtyBackground > 0,
+    typography: dirtyTypography > 0,
+    regions: dirtyRegions > 0,
+    decor: dirtyDecor > 0,
+  }
+  const modifiedCount = dirtyAppearance + dirtyGlass + dirtyBackground + dirtyTypography + dirtyRegions + dirtyDecor
+
+  /* ---------- 方案作用范围卡片：沿用上方配色方案卡片的同款选中配色 ---------- */
+  const activePalette = findPalette(palette)
+  const activeScheme = dark ? activePalette.dark : activePalette.light
+  // Mirror PalettePicker exactly: the "follow theme" entry carries no inline
+  // custom properties, so its active card rides the neutral fallback rule.
+  // Channel cards get the identical style object so their selected ring and
+  // tint compute to the same values as the selected scheme card.
+  const channelCardStyle = activeScheme.primary === ''
+    ? undefined
+    : ({ '--palette-ink': activeScheme.primary, '--palette-accent': activeScheme.accent } as CSSProperties)
+
+  const resetLabel = t('aqua.fontReset')
+  const resetTitle = t('aqua.fontResetTitle')
+
   return (
-    <div className={css.group}>
-      {/* 外观：与「设置 → 外观」同一个开关，不折叠。三态独占一行、左对齐；
-          标题文字已去掉，无障碍名称仍由 Segmented 的 aria-label 提供。 */}
-      <section className={`${css.subGroup} ${css.spanAll}`}>
-        <div className={css.appearanceHead}>
-          <Segmented
-            variant="chips"
-            label={t('aqua.appearance')}
-            value={preference}
-            options={[
-              { id: 'light' as const, label: t('aqua.appearanceLight'), icon: '☀' },
-              { id: 'dark' as const, label: t('aqua.appearanceDark'), icon: '☾' },
-              { id: 'system' as const, label: t('aqua.appearanceSystem'), icon: '◐' },
-            ]}
-            onSelect={setThemePreference}
-          />
+    <div className={s.settings} ref={settingsRef}>
+      {/* ---------------- Left: sticky category nav ---------------- */}
+      <aside className={s.nav} aria-label={t('aqua.navLabel')}>
+        <div className={s.navTitle}>{t('aqua.title')}</div>
+        <div className={s.navSub}>{t('aqua.navSub')}</div>
+        <div className={s.navLabel}>{t('aqua.navLabel')}</div>
+        <div className={s.navList}>
+          {sections.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              ref={(el) => { navButtonRefs.current[item.id] = el }}
+              className={item.id === section ? `${s.navItem} ${s.navItemActive}` : s.navItem}
+              aria-current={item.id === section ? 'true' : undefined}
+              onClick={() => {
+                if (item.id !== section) {
+                  const fromEl = navButtonRefs.current[section]
+                  const toEl = navButtonRefs.current[item.id]
+                  if (fromEl !== null && toEl !== null) {
+                    const a = fromEl.getBoundingClientRect()
+                    const b = toEl.getBoundingClientRect()
+                    playLiquidIndicator(
+                      { el: fromEl, rect: { left: a.left, top: a.top, width: a.width, height: a.height } },
+                      { el: toEl, rect: { left: b.left, top: b.top, width: b.width, height: b.height } },
+                      toEl,
+                    )
+                  }
+                }
+                jumpTo(item.id)
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {dirtyBySection[item.id] && <span className={s.navDot} aria-hidden="true" />}
+            </button>
+          ))}
         </div>
-      </section>
-
-      {/* 卡片式标签：一次只显示一个设置组 */}
-      <div className={css.spanAll}>
-        <TabBar
-          label={t('aqua.title')}
-          value={tab}
-          onChange={(id) => { selectTab(id as PanelTab) }}
-          items={PANEL_TABS.map(item => ({ id: item.id, label: t(item.label) }))}
-        />
-        {/* 背景页的流体/图片/视频是「背景」这一格的下一层，做成同款连贯胶囊
-            直接吸附在主标签条下方；其余页不渲染，避免多出一条空行。 */}
-        {tab === 'background' && (
-          <div className={css.subTabRow}>
-            <Segmented
-              variant="bar"
-              label={t('aqua.background')}
-              value={background}
-              options={[
-                { id: 'fluid' as const, label: t('aqua.backgroundFluid') },
-                { id: 'image' as const, label: t('aqua.backgroundImage') },
-                { id: 'video' as const, label: t('aqua.backgroundVideo') },
-              ]}
-              onSelect={setBackground}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* 玻璃材质 */}
-      <Collapsible
-        title={t('aqua.materialGroup')}
-        open
-        visible={tab === 'glass'}
-        hideHeader
-      >
-        <Knob label={t('aqua.blur')} value={blur} min={0} max={40} step={0.5} unit="px" onChange={setBlur} />
-        <Knob label={t('aqua.frost')} value={frost} min={0} max={100} step={1} unit="%" onChange={setFrost} />
-        {/* 还原不走按钮：双击滑条轨道把这一项打回 0，走的还是同一条持久化通路，
-            不会碰任何别的设置，行宽也和其它滑条一致。 */}
-        <Knob label={t('aqua.glassBrightness')} value={glassBrightness} min={-100} max={100} step={1} unit="%" onChange={setGlassBrightness} onReset={() => { setGlassBrightness(0) }} />
-        <div className={css.knobHint}>{t('aqua.glassBrightnessHint')}</div>
-        {/* 会话区两态模糊度住在【背景】页：它们描述的是背景透出多少，不是材质本身 */}
-      </Collapsible>
-
-      {/* 背景 */}
-      <Collapsible
-        title={t('aqua.background')}
-        open
-        visible={tab === 'background'}
-        hideHeader
-      >
-        {background === 'fluid' && (
-          <>
-            <Knob label={t('aqua.fluidHue')} value={fluidHue} min={0} max={360} step={1} unit="°" onChange={setFluidHue} />
-            <Knob label={t('aqua.fluidDepth')} value={fluidDepth} min={0} max={100} step={1} unit="%" onChange={setFluidDepth} />
-          </>
-        )}
-
-        {background === 'image' && (
-          <>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className={css.fileInput}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file !== undefined) applyImage(file)
-                e.target.value = ''
-              }}
-            />
-            <WallpaperGrid
-              tiles={[
-                ...BUILTIN_WALLPAPERS.map(item => ({
-                  marker: `builtin:${item.id}`,
-                  url: item.dataUrl,
-                  builtin: true,
-                })),
-                ...customImages.map(marker => ({
-                  marker,
-                  url: imageUrls[marker] ?? '',
-                  builtin: false,
-                })),
-              ]}
-              active={wallpaper}
-              copy={{
-                label: t('aqua.wallpaperList'),
-                selectAll: t('aqua.selectAll'),
-                remove: t('aqua.deletePicked'),
-                cancel: t('aqua.cancel'),
-                confirm: t('aqua.deleteWallpaperConfirm'),
-                add: t('aqua.customWallpaper'),
-                badge: t('aqua.builtinBadge'),
-                hint: t('aqua.wallpaperHint'),
-              }}
-              onPick={setWallpaper}
-              onAdd={() => { fileRef.current?.click() }}
-              onDelete={removeCustomImages}
-            />
-            <Knob label={t('aqua.wallpaperBlur')} value={wallpaperBlur} min={0} max={40} step={0.5} unit="px" onChange={setWallpaperBlur} />
-            <Knob label={t('aqua.wallpaperFrost')} value={wallpaperFrost} min={0} max={100} step={1} unit="%" onChange={setWallpaperFrost} />
-          </>
-        )}
-
-        {background === 'video' && (
-          <>
-            <input
-              ref={videoRef}
-              type="file"
-              accept="video/mp4,video/webm,video/ogg,video/quicktime"
-              className={css.fileInput}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file !== undefined) applyVideo(file)
-                e.target.value = ''
-              }}
-            />
-            <WallpaperGrid
-              tiles={customVideos.map(marker => ({
-                marker,
-                url: videoCovers[marker] ?? '',
-                builtin: false,
-              }))}
-              active={video}
-              copy={{
-                label: t('aqua.videoList'),
-                selectAll: t('aqua.selectAll'),
-                remove: t('aqua.deletePicked'),
-                cancel: t('aqua.cancel'),
-                confirm: t('aqua.deleteWallpaperConfirm'),
-                add: t('aqua.customVideo'),
-                badge: t('aqua.builtinBadge'),
-                empty: t('aqua.videoEmptyHint'),
-              }}
-              onPick={setVideo}
-              onAdd={() => { videoRef.current?.click() }}
-              onDelete={removeCustomVideos}
-              addDisabled={customVideos.length >= MAX_CUSTOM_VIDEOS}
-            />
-            <Knob label={t('aqua.videoBlur')} value={videoBlur} min={0} max={40} step={0.5} unit="px" onChange={setVideoBlur} />
-            <Knob label={t('aqua.videoBrightness')} value={videoBrightness} min={0} max={100} step={1} unit="%" onChange={setVideoBrightness} />
-            <div className={css.knobHint}>{t('aqua.videoHint')}</div>
-          </>
-        )}
-
-        {/* 背景亮度按外观各存一份，双击还原只清当前这一份（浅色清浅色、深色清深色）。 */}
-        <Knob label={t('aqua.bgBrightness')} value={bgBrightness} min={-100} max={100} step={1} unit="%" onChange={setBgBrightness} onReset={() => { setBgBrightness(0) }} />
-        <div className={css.knobHint}>{t('aqua.bgBrightnessHint')}</div>
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.textHalo')}</span>
+        <div className={s.navFoot}>
+          {modifiedCount > 0 && (
+            <div className={s.navTip}>
+              <b>{t('aqua.modifiedHint').replace('{0}', String(modifiedCount))}</b>
+            </div>
+          )}
           <button
             type="button"
-            className={textHalo ? css.toggleOn : css.toggle}
-            aria-pressed={textHalo}
-            onClick={() => { setTextHalo(!textHalo) }}
+            className={s.navReset}
+            title={t('aqua.resetAllSettingsTitle')}
+            onClick={() => { resetAll() }}
           >
-            <span className={css.check}>{textHalo && <IconCheckOutlineRegular />}</span>
-            {textHalo ? t('aqua.enable') : t('aqua.disable')}
+            <span className={s.navResetIcon} aria-hidden="true">↺</span>
+            <span>{t('aqua.resetAllSettings')}</span>
           </button>
         </div>
-        <div className={css.knobHint}>{t('aqua.textHaloHint')}</div>
+      </aside>
 
-        {/* 会话区模糊度：按左侧边栏的状态二选一，同一时刻只有一个生效。
-            两个旋钮各占一行，注释紧跟在自己那一项下面 — side by side the two
-            notes ran together and it was impossible to tell which knob each
-            described. */}
-        <div className={css.stack}>
-          <Knob label={t('aqua.blurChat')} value={blurChat} min={0} max={40} step={0.5} unit="px" onChange={setBlurChat} />
-          <div className={css.knobHint}>{t('aqua.blurChatHint')}</div>
-        </div>
-        <div className={css.stack}>
-          <Knob label={t('aqua.blurPages')} value={blurPages} min={0} max={40} step={0.5} unit="px" onChange={setBlurPages} />
-          <div className={css.knobHint}>{t('aqua.blurPagesHint')}</div>
-        </div>
-
-        <Knob label={t('aqua.menuOpacity')} value={menuOpacity} min={0} max={100} step={1} unit="%" onChange={setMenuOpacity} />
-      </Collapsible>
-
-      {/* 字体：字体 / 字号 / 排版 / 色彩方案 四段 */}
-      <Collapsible
-        title={t('aqua.typographyGroup')}
-        open
-        visible={tab === 'fonts'}
-        hideHeader
-      >
-        {/* 字体 */}
-        <div className={css.miniTitle}>{t('aqua.fontText')} / {t('aqua.fontCode')}</div>
-        <div className={css.fieldRow}>
-          <FontPicker
-            label={t('aqua.fontText')}
-            value={idOf(textFontOptions, fontText)}
-            options={pickerOptions(textFontOptions)}
-            onChange={(id) => { setFontText(stackOf(textFontOptions, id)) }}
-            onRestore={resetFontText}
-            restoreLabel={t('aqua.fontRestoreAll')}
-            deleteLabel={t('aqua.deleteFont')}
-          />
-          <button type="button" className={css.importBtn} onClick={() => { fontFileRef.current?.click() }}>
-            {t('aqua.importFont')}
-          </button>
-          <input
-            ref={fontFileRef}
-            type="file"
-            accept=".ttf,.otf,.woff,.woff2"
-            className={css.fileInput}
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              onFontFileChosen(file)
-            }}
-          />
-        </div>
-        <div className={css.knobHint}>{t('aqua.fontTextHint')}</div>
-
-        <div className={css.fieldRow}>
-          <FontPicker
-            label={t('aqua.fontCode')}
-            value={idOf(codeFontOptions, fontCode)}
-            options={pickerOptions(codeFontOptions)}
-            onChange={(id) => { setFontCode(stackOf(codeFontOptions, id)) }}
-            onRestore={resetFontCode}
-            restoreLabel={t('aqua.fontRestoreAll')}
-            deleteLabel={t('aqua.deleteFont')}
-          />
-        </div>
-        <div className={css.knobHint}>{t('aqua.fontCodeHint')}</div>
-
-        <div className={css.fieldRow}>
-          <FontPicker
-            label={t('aqua.fontTerminal')}
-            value={idOf(codeFontOptions, fontTerminal)}
-            options={pickerOptions(codeFontOptions)}
-            onChange={(id) => { setFontTerminal(stackOf(codeFontOptions, id)) }}
-            onRestore={() => { setFontTerminal('') }}
-            restoreLabel={t('aqua.fontRestoreAll')}
-            deleteLabel={t('aqua.deleteFont')}
-          />
-        </div>
-        <div className={css.knobHint}>{t('aqua.fontTerminalHint')}</div>
-
-        <div className={css.miniTitle}>{t('aqua.scopeGroup')}</div>
-        <div className={css.fieldRow}>
-          <span className={css.rowLabel}>{t('aqua.scopeCodeInk')}</span>
-          <ColorDots
-            label={t('aqua.scopeCodeInk')}
-            value={scopeCodeInk}
-            options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
-            onChange={setScopeCodeInk}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeCodeInk('') }} />
-        </div>
-        <div className={css.fieldRow}>
-          <span className={css.rowLabel}>{t('aqua.scopeCodeWeight')}</span>
-          <WeightSelect label={t('aqua.scopeCodeWeight')} value={scopeCodeWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeCodeWeight} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeCodeWeight(0) }} />
-        </div>
-        <div className={css.fieldRow}>
-          <span className={css.rowLabel}>{t('aqua.scopeTerminalInk')}</span>
-          <ColorDots
-            label={t('aqua.scopeTerminalInk')}
-            value={scopeTerminalInk}
-            options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
-            onChange={setScopeTerminalInk}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeTerminalInk('') }} />
-        </div>
-        <div className={css.fieldRow}>
-          <span className={css.rowLabel}>{t('aqua.scopeTerminalWeight')}</span>
-          <WeightSelect label={t('aqua.scopeTerminalWeight')} value={scopeTerminalWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeTerminalWeight} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeTerminalWeight(0) }} />
-        </div>
-        <div className={css.knobHint}>{t('aqua.scopeInkHint')}</div>
-
-        {/* 字号 */}
-        <div className={css.miniTitle}>{t('aqua.fontSizeText')} / {t('aqua.fontSizeCode')} / {t('aqua.fontSizeTerminal')}</div>
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.fontSizeText')} value={fontSizeText} min={10} max={22} step={1} unit="px" onChange={(value) => { setFontSizeRole('text', value) }} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { resetFontSizeRole('text') }} />
-        </div>
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.fontSizeCode')} value={fontSizeCode} min={10} max={16} step={1} unit="px" onChange={(value) => { setFontSizeRole('code', value) }} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { resetFontSizeRole('code') }} />
-        </div>
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.fontSizeTerminal')} value={fontSizeTerminal} min={10} max={20} step={1} unit="px" onChange={(value) => { setFontSizeRole('terminal', value) }} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { resetFontSizeRole('terminal') }} />
-        </div>
-        <div className={css.knobHint}>{t('aqua.fontSizeHint')}</div>
-
-        {/* 排版：行间距 / 正文粗细 / 标题粗细（各自带悬停预览） */}
-        <div className={css.miniTitle}>{t('aqua.weightBody')} / {t('aqua.weightHeading')}</div>
-
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.weightBody')} value={weightBody} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightBody} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWeightBody(400) }} />
-          <PreviewBubble text={t('aqua.previewBodyWeight')} style={{ fontWeight: weightBody }} />
-        </div>
-
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.weightHeading')} value={weightHeading} min={400} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightHeading} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWeightHeading(600) }} />
-          <PreviewBubble
-            text={t('aqua.previewHeadingWeight')}
-            style={{ fontWeight: weightHeading, fontSize: 15 }}
-          />
-        </div>
-        <div className={css.knobHint}>{t('aqua.weightHint')}</div>
-
-        {/* 说明文字 */}
-        <div className={css.miniTitle}>{t('aqua.hintGroup')}</div>
-        <div className={css.fieldRow}>
-          <FontPicker
-            label={t('aqua.hintFont')}
-            value={hintFont === '' ? 'follow' : (idOf(textFontOptions, hintFont) === 'theme' ? 'follow' : idOf(textFontOptions, hintFont))}
-            options={hintFontOptions}
-            onChange={(id) => { setHintFont(id === 'follow' ? '' : stackOf(textFontOptions, id)) }}
-            restoreLabel={t('aqua.fontRestoreAll')}
-            deleteLabel={t('aqua.deleteFont')}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintFont('') }} />
-        </div>
-        {/* The hover bubble is gone: the note sits in the page, right under the
-            picker, exactly like 正文字体 does. A tooltip that only appears while
-            the pointer is over the row is unreadable while you are choosing. */}
-        <div className={css.knobHint}>{t('aqua.hintFontHint')}</div>
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.hintWeight')} value={hintWeight} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setHintWeight} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintWeight(400) }} />
-        </div>
-        <div className={css.fieldRow}>
-          <Knob label={t('aqua.hintOpacity')} value={hintOpacity} min={40} max={100} step={5} unit="%" onChange={setHintOpacity} />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintOpacity(80) }} />
-        </div>
-        <div className={css.knobHint}>{t('aqua.hintGroupHint')}</div>
-
-        <div className={css.knobHint}>{t('aqua.importFontHint')}</div>
-      </Collapsible>
-
-      {/* 字体颜色：独立标签页，与字体设置组分离 */}
-      <Collapsible
-        title={t('aqua.colorGroup')}
-        open
-        visible={tab === 'colors'}
-        hideHeader
-      >
-        <div className={css.fieldRow}>
-          <PalettePicker
-            label={t('aqua.textColorScheme')}
-            value={palette}
-            themeLabel={optionLabel(TEXT_PALETTES[0])}
-            sample={t('aqua.paletteTipSample')}
-            accentSample={t('aqua.paletteTipAccent')}
-            hintSample={t('aqua.paletteTipHint')}
-            modeLabel={dark ? t('aqua.palettePreviewDark') : t('aqua.palettePreviewLight')}
-            options={TEXT_PALETTES.map(item => ({
-              id: item.id,
-              // The label spells out the two colours the card is SHOWING, so it
-              // flips with the appearance together with the swatches.
-              label: paletteName(item, chinese, dark),
-              light: item.light,
-              dark: item.dark,
-              darkMode: dark,
-            }))}
-            onChange={setPalette}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetPalette} />
-        </div>
-        {/* Same block as the scheme picker above — 92px label plus a grid — so
-            the two grids share a left edge instead of the channels reading as a
-            stray list of switches under the cards. */}
-        <div className={css.paletteBlock}>
-          <span className={css.knobLabel}>{t('aqua.paletteChannels')}</span>
-          <div className={css.channelGrid} role="group" aria-label={t('aqua.paletteChannels')}>
-            {PALETTE_CHANNELS.map(channel => {
-              const on = !paletteChannelsOff.includes(channel.id)
-              return (
-                <button
-                  key={channel.id}
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
-                  className={on ? `${css.paletteCard} ${css.paletteCardActive}` : `${css.paletteCard} ${css.channelCardOff}`}
-                  onClick={() => { setPaletteChannel(channel.id, !on) }}
-                >
-                  <span className={css.paletteTop}>
-                    <span className={css.channelMark} aria-hidden="true">{on && <IconCheckOutlineRegular />}</span>
-                  </span>
-                  <span className={css.channelName}>{optionLabel(channel)}</span>
-                </button>
-              )
-            })}
+      {/* ---------------- Right: section content (only this pane scrolls) ---------------- */}
+      <div className={s.main} ref={mainRef}>
+        <div className={`${s.paneHead} ${s.flowIn}`} key={section}>
+          <div>
+            <div className={s.crumb}>{t('aqua.title')}<i>/</i>{activeSection.label}</div>
+            <div className={s.paneTitle}>{activeSection.title}</div>
+            <div className={s.paneDesc}>{activeSection.desc}</div>
           </div>
+          <div className={s.paneBadge}>{t('aqua.previewBadge')}</div>
         </div>
-        <div className={css.knobHint}>{t('aqua.paletteChannelsHint')}</div>
-        <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.textColorHint')}</div>
 
-        {/* 会话字体颜色：纯色方案，跟「说明性文字颜色」同一套交互 */}
-        <div className={css.fieldRow}>
-          <ColorDots
-            label={t('aqua.colorChat')}
-            value={chatColor}
-            options={CHAT_COLORS.map(item => ({
-              id: item.id,
-              label: optionLabel(item),
-              color: item.id === '' ? '' : (dark ? item.dark : item.light),
-            }))}
-            onChange={setChatColor}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setChatColor('') }} />
-        </div>
-        <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.colorChatHint')}</div>
-
-        <div className={css.fieldRow}>
-          <ColorDots
-            label={t('aqua.hintColorGlobal')}
-            value={hintColor}
-            options={HINT_COLORS.map(item => ({
-              id: item.id,
-              label: optionLabel(item),
-              color: item.id === '' ? '' : (dark ? item.dark : item.light),
-            }))}
-            onChange={setHintColor}
-          />
-          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setHintColor('') }} />
-        </div>
-        <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.hintColorHint')}</div>
-      </Collapsible>
-
-      {/* 区域：五大玻璃区域，结构与「背景」组一致，每组一个折叠卡片 */}
-      <Collapsible
-        title={t('aqua.regionsGroup')}
-        open
-        visible={tab === 'regions'}
-        hideHeader
-        summary={t('aqua.regionWeights')}
-      >
-        {regionRows.map(region => {
-          const open = openRegionMap[region.key] === true
-          const label = (value: number) => (value === 0 ? t('aqua.weightFollow') : String(value))
-          return (
-            <Collapsible
-              key={region.key}
-              title={region.label}
-              open={open}
-              onToggle={() => { setOpenRegionMap(prev => ({ ...prev, [region.key]: !open })) }}
-              summary={label(region.body) + ' / ' + label(region.heading)}
-            >
-              <div className={css.fieldRow}>
-                <span className={css.rowLabel}>{t('aqua.weightColumn')}</span>
-                <WeightSelect
-                  label={region.label + ' ' + t('aqua.weightColumn')}
-                  value={region.body}
-                  followLabel={t('aqua.weightFollow')}
-                  onChange={(value) => { setRegionWeight(region.key, 'body', value) }}
+        {/* ===================== 01 外观 ===================== */}
+        {section === 'appearance' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="appearance">
+          <div className={s.card}>
+            <SettingRow
+              title={t('aqua.appearanceMode')}
+              hint={t('aqua.appearanceHint')}
+              control={(
+                <Segmented
+                  variant="chips"
+                  label={t('aqua.appearanceMode')}
+                  value={preference}
+                  options={[
+                    { id: 'light' as const, label: t('aqua.appearanceLight'), icon: '☀' },
+                    { id: 'dark' as const, label: t('aqua.appearanceDark'), icon: '☾' },
+                    { id: 'system' as const, label: t('aqua.appearanceSystem'), icon: '◐' },
+                  ]}
+                  onSelect={setThemePreference}
                 />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionWeight(region.key, 'body', 0) }} />
-              </div>
-              <div className={css.fieldRow}>
-                <span className={css.rowLabel}>{t('aqua.weightHeadingColumn')}</span>
-                <WeightSelect
-                  label={region.label + ' ' + t('aqua.weightHeadingColumn')}
-                  value={region.heading}
-                  followLabel={t('aqua.weightFollow')}
-                  onChange={(value) => { setRegionWeight(region.key, 'heading', value) }}
-                />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionWeight(region.key, 'heading', 0) }} />
-              </div>
+              )}
+            />
+          </div>
 
-              {/* 行间距归属会话区 */}
-              {region.key === 'chat' && (
-                <div className={css.fieldRow}>
-                  <Knob label={t('aqua.lineHeight')} value={lineHeight} min={1} max={2.5} step={0.05} unit="" onChange={setLineHeight} />
-                  <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetLineHeight} />
-                  <PreviewBubble text={t('aqua.previewLineHeight')} style={{ lineHeight }} />
+          <div className={s.card}>
+            <SettingRow
+              stacked
+              title={t('aqua.textColorScheme')}
+              hint={t('aqua.textColorHint')}
+              reset={(
+                <RowReset
+                  dirty={palette !== 'ink' && palette !== 'theme'}
+                  label={resetLabel}
+                  title={resetTitle}
+                  onClick={resetPalette}
+                />
+              )}
+              control={(
+                <PalettePicker
+                  bare
+                  label={t('aqua.textColorScheme')}
+                  value={palette}
+                  themeLabel={optionLabel(TEXT_PALETTES[0])}
+                  sample={t('aqua.paletteTipSample')}
+                  accentSample={t('aqua.paletteTipAccent')}
+                  hintSample={t('aqua.paletteTipHint')}
+                  modeLabel={dark ? t('aqua.palettePreviewDark') : t('aqua.palettePreviewLight')}
+                  options={TEXT_PALETTES.map(item => ({
+                    id: item.id,
+                    label: paletteName(item, chinese, dark),
+                    light: item.light,
+                    dark: item.dark,
+                    darkMode: dark,
+                  }))}
+                  onChange={setPalette}
+                />
+              )}
+            />
+            <SettingRow
+              stacked
+              title={t('aqua.paletteChannels')}
+              hint={t('aqua.paletteChannelsHint')}
+              control={(
+                <div className={s.channelGridWrap}>
+                  <div className={css.paletteBlock}>
+                    <div className={css.channelGrid} role="group" aria-label={t('aqua.paletteChannels')}>
+                      {PALETTE_CHANNELS.map(channel => {
+                        const on = !paletteChannelsOff.includes(channel.id)
+                        return (
+                          <button
+                            key={channel.id}
+                            type="button"
+                            role="switch"
+                            aria-checked={on}
+                            className={on ? `${css.paletteCard} ${css.paletteCardActive}` : `${css.paletteCard} ${css.channelCardOff}`}
+                            style={channelCardStyle}
+                            onClick={() => { setPaletteChannel(channel.id, !on) }}
+                          >
+                            <span className={css.paletteTop}>
+                              <span className={css.channelMark} aria-hidden="true">{on && <IconCheckOutlineRegular />}</span>
+                            </span>
+                            <span className={css.channelName}>{optionLabel(channel)}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
+            />
+          </div>
 
-              {/* 该区域的说明文字：字重 / 浓度 / 颜色 */}
-              <div className={css.miniTitle}>{t('aqua.regionHintGroup')}</div>
-              <div className={css.fieldRow}>
-                <span className={css.rowLabel}>{t('aqua.hintWeight')}</span>
-                <WeightSelect
-                  label={region.label + ' ' + t('aqua.hintWeight')}
-                  value={region.hintW}
-                  followLabel={t('aqua.weightFollow')}
-                  onChange={(value) => { setRegionHintNumber(region.key, 'weight', value) }}
-                />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'weight', 0) }} />
-              </div>
-              <div className={css.fieldRow}>
-                <span className={css.rowLabel}>{t('aqua.hintOpacity')}</span>
-                <ValueSelect
-                  label={region.label + ' ' + t('aqua.hintOpacity')}
-                  value={region.hintO}
-                  followLabel={t('aqua.weightFollow')}
-                  options={HINT_OPACITY_STEPS}
-                  render={(value) => `${value}%`}
-                  onChange={(value) => { setRegionHintNumber(region.key, 'opacity', value) }}
-                />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'opacity', 0) }} />
-              </div>
-              <div className={css.fieldRow}>
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.colorGroup')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.colorChat')}
+              hint={t('aqua.colorChatHint')}
+              control={(
                 <ColorDots
-                  label={t('aqua.hintColor')}
-                  value={region.hintC}
-                  options={HINT_COLORS.map(item => ({
-                    id: item.id,
-                    label: optionLabel(item),
-                    color: item.id === '' ? '' : (dark ? item.dark : item.light),
-                  }))}
-                  onChange={(id) => { setRegionHintColor(region.key, id) }}
+                  bare
+                  label={t('aqua.colorChat')}
+                  value={chatColor}
+                  options={CHAT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                  onChange={setChatColor}
                 />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintColor(region.key, '') }} />
+              )}
+              reset={<RowReset dirty={chatColor !== ''} label={resetLabel} title={resetTitle} onClick={() => { setChatColor('') }} />}
+            />
+            <SettingRow
+              title={t('aqua.hintColorGlobal')}
+              hint={t('aqua.hintColorHint')}
+              control={(
+                <ColorDots
+                  bare
+                  label={t('aqua.hintColorGlobal')}
+                  value={hintColor}
+                  options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                  onChange={setHintColor}
+                />
+              )}
+              reset={<RowReset dirty={hintColor !== ''} label={resetLabel} title={resetTitle} onClick={() => { setHintColor('') }} />}
+            />
+
+            <SettingRow
+              title={t('aqua.scopeCodeInk')}
+              control={(
+                <ColorDots
+                  bare
+                  label={t('aqua.scopeCodeInk')}
+                  value={scopeCodeInk}
+                  options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                  onChange={setScopeCodeInk}
+                />
+              )}
+              reset={<RowReset dirty={scopeCodeInk !== ''} label={resetLabel} title={resetTitle} onClick={() => { setScopeCodeInk('') }} />}
+            />
+            <SettingRow
+              title={t('aqua.scopeTerminalInk')}
+              control={(
+                <ColorDots
+                  bare
+                  label={t('aqua.scopeTerminalInk')}
+                  value={scopeTerminalInk}
+                  options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                  onChange={setScopeTerminalInk}
+                />
+              )}
+              reset={<RowReset dirty={scopeTerminalInk !== ''} label={resetLabel} title={resetTitle} onClick={() => { setScopeTerminalInk('') }} />}
+            />
+            <div className={s.cardHint}>{t('aqua.scopeInkHint')}</div>
+          </div>
+          </section>
+        )}
+
+        {/* ===================== 02 玻璃材质 ===================== */}
+        {section === 'glass' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="glass">
+          {/* Live glass preview: reacts to blur / frost / brightness / menu opacity. */}
+          <div className={s.preview}>
+            <div className={s.previewGlass}>
+              <span className={s.previewBubble}>{t('aqua.previewSample')}</span>
+              <span className={s.previewSample}>{t('aqua.previewBodySample')}</span>
+              <span className={s.previewHint}>{t('aqua.previewHintSample')}</span>
+            </div>
+            <div className={s.previewMeta}>
+              <div className={s.previewTitle}>{t('aqua.previewTitle')}</div>
+              <div className={s.previewKpis}>
+                <span className={s.kpi}>{t('aqua.blur')} <b>{blur}px</b></span>
+                <span className={s.kpi}>{t('aqua.frost')} <b>{frost}%</b></span>
+                <span className={s.kpi}>{t('aqua.glassBrightness')} <b>{glassBrightness > 0 ? '+' : ''}{glassBrightness}%</b></span>
+                <span className={s.kpi}>{t('aqua.menuOpacity')} <b>{menuOpacity}%</b></span>
               </div>
-              {/* One click puts the whole region back — the injected reset was
-                  already implemented but had no control pointing at it. */}
-              <div className={css.fieldRow}>
-                <span className={css.knobHint}>{t('aqua.regionResetHint')}</span>
-                <button type="button" className={css.textBtn} onClick={() => { resetRegion(region.key) }}>
-                  {t('aqua.regionReset')}
+            </div>
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.coreGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.materialGroup')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.blur')}
+              control={<Knob bare label={t('aqua.blur')} value={blur} min={0} max={40} step={0.5} unit="px" onChange={setBlur} />}
+              reset={<RowReset dirty={blur !== 20} label={resetLabel} title={resetTitle} onClick={() => { setBlur(20) }} />}
+            />
+            <SettingRow
+              title={t('aqua.frost')}
+              hint={t('aqua.frostHint')}
+              control={<Knob bare label={t('aqua.frost')} value={frost} min={0} max={100} step={1} unit="%" onChange={setFrost} />}
+              reset={<RowReset dirty={frost !== 7} label={resetLabel} title={resetTitle} onClick={() => { setFrost(7) }} />}
+            />
+            <SettingRow
+              title={t('aqua.glassBrightness')}
+              hint={t('aqua.glassBrightnessHint')}
+              control={<Knob bare label={t('aqua.glassBrightness')} value={glassBrightness} min={-100} max={100} step={1} unit="%" onChange={setGlassBrightness} />}
+              reset={<RowReset dirty={glassBrightness !== 0} label={resetLabel} title={resetTitle} onClick={() => { setGlassBrightness(0) }} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.pagesPopupsGroup')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.blurChat')}
+              hint={t('aqua.blurChatHint')}
+              control={<Knob bare label={t('aqua.blurChat')} value={blurChat} min={0} max={40} step={0.5} unit="px" onChange={setBlurChat} />}
+              reset={<RowReset dirty={blurChat !== 14} label={resetLabel} title={resetTitle} onClick={() => { setBlurChat(14) }} />}
+            />
+            <SettingRow
+              title={t('aqua.blurPages')}
+              hint={t('aqua.blurPagesHint')}
+              control={<Knob bare label={t('aqua.blurPages')} value={blurPages} min={0} max={40} step={0.5} unit="px" onChange={setBlurPages} />}
+              reset={<RowReset dirty={blurPages !== 14} label={resetLabel} title={resetTitle} onClick={() => { setBlurPages(14) }} />}
+            />
+            <SettingRow
+              title={t('aqua.menuOpacity')}
+              hint={t('aqua.menuOpacityHint')}
+              control={<Knob bare label={t('aqua.menuOpacity')} value={menuOpacity} min={0} max={100} step={1} unit="%" onChange={setMenuOpacity} />}
+              reset={<RowReset dirty={menuOpacity !== 96} label={resetLabel} title={resetTitle} onClick={() => { setMenuOpacity(96) }} />}
+            />
+            <SettingRow
+              title={t('aqua.submenuHold')}
+              hint={t('aqua.submenuHoldHint')}
+              control={<Switch checked={submenuHold} label={t('aqua.submenuHold')} onChange={setSubmenuHold} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.envGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.spotlightColorSource')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.spotlight')}
+              hint={t('aqua.spotlightHint')}
+              control={(
+                <>
+                  <Segmented
+                    label={t('aqua.spotlightColorSource')}
+                    value={spotlightSource}
+                    options={[
+                      { id: 'fluid' as const, label: t('aqua.spotlightFluid') },
+                      { id: 'palette' as const, label: t('aqua.spotlightPalette') },
+                    ]}
+                    onSelect={setSpotlightSource}
+                  />
+                  <Switch checked={spotlight} label={t('aqua.spotlight')} onChange={setSpotlight} />
+                </>
+              )}
+            />
+          </div>
+          </section>
+        )}
+
+        {/* ===================== 03 背景 ===================== */}
+        {section === 'background' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="background">
+          <div className={s.card}>
+            <SettingRow
+              title={t('aqua.backgroundSource')}
+              hint={t('aqua.backgroundSourceHint')}
+              control={(
+                <Segmented
+                  label={t('aqua.background')}
+                  value={background}
+                  options={[
+                    { id: 'fluid' as const, label: t('aqua.backgroundFluid') },
+                    { id: 'image' as const, label: t('aqua.backgroundImage') },
+                    { id: 'video' as const, label: t('aqua.backgroundVideo') },
+                  ]}
+                  onSelect={setBackground}
+                />
+              )}
+            />
+
+            {background === 'fluid' && (
+              <>
+                <SettingRow
+                  title={t('aqua.fluidHue')}
+                  control={<Knob bare label={t('aqua.fluidHue')} value={fluidHue} min={0} max={360} step={1} unit="°" onChange={setFluidHue} />}
+                  reset={<RowReset dirty={fluidHue !== 320} label={resetLabel} title={resetTitle} onClick={() => { setFluidHue(320) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.fluidDepth')}
+                  control={<Knob bare label={t('aqua.fluidDepth')} value={fluidDepth} min={0} max={100} step={1} unit="%" onChange={setFluidDepth} />}
+                  reset={<RowReset dirty={fluidDepth !== 25} label={resetLabel} title={resetTitle} onClick={() => { setFluidDepth(25) }} />}
+                />
+              </>
+            )}
+
+            {background === 'image' && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className={css.fileInput}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file !== undefined) applyImage(file)
+                    e.target.value = ''
+                  }}
+                />
+                <div className={s.wideBlock}>
+                  <WallpaperGrid
+                    tiles={[
+                      ...BUILTIN_WALLPAPERS.map(item => ({
+                        marker: `builtin:${item.id}`,
+                        url: item.dataUrl,
+                        builtin: true,
+                      })),
+                      ...customImages.map(marker => ({
+                        marker,
+                        url: imageUrls[marker] ?? '',
+                        builtin: false,
+                      })),
+                    ]}
+                    active={wallpaper}
+                    copy={{
+                      label: t('aqua.wallpaperList'),
+                      selectAll: t('aqua.selectAll'),
+                      remove: t('aqua.deletePicked'),
+                      cancel: t('aqua.cancel'),
+                      confirm: t('aqua.deleteWallpaperConfirm'),
+                      add: t('aqua.customWallpaper'),
+                      badge: t('aqua.builtinBadge'),
+                      hint: t('aqua.wallpaperHint'),
+                    }}
+                    onPick={setWallpaper}
+                    onAdd={() => { fileRef.current?.click() }}
+                    onDelete={removeCustomImages}
+                  />
+                </div>
+                <SettingRow
+                  title={t('aqua.wallpaperBlur')}
+                  control={<Knob bare label={t('aqua.wallpaperBlur')} value={wallpaperBlur} min={0} max={40} step={0.5} unit="px" onChange={setWallpaperBlur} />}
+                  reset={<RowReset dirty={wallpaperBlur !== 0} label={resetLabel} title={resetTitle} onClick={() => { setWallpaperBlur(0) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.wallpaperFrost')}
+                  control={<Knob bare label={t('aqua.wallpaperFrost')} value={wallpaperFrost} min={0} max={100} step={1} unit="%" onChange={setWallpaperFrost} />}
+                  reset={<RowReset dirty={wallpaperFrost !== 0} label={resetLabel} title={resetTitle} onClick={() => { setWallpaperFrost(0) }} />}
+                />
+              </>
+            )}
+
+            {background === 'video' && (
+              <>
+                <input
+                  ref={videoRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/ogg,video/quicktime"
+                  className={css.fileInput}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file !== undefined) applyVideo(file)
+                    e.target.value = ''
+                  }}
+                />
+                <div className={s.wideBlock}>
+                  <WallpaperGrid
+                    tiles={customVideos.map(marker => ({
+                      marker,
+                      url: videoCovers[marker] ?? '',
+                      builtin: false,
+                    }))}
+                    active={video}
+                    copy={{
+                      label: t('aqua.videoList'),
+                      selectAll: t('aqua.selectAll'),
+                      remove: t('aqua.deletePicked'),
+                      cancel: t('aqua.cancel'),
+                      confirm: t('aqua.deleteWallpaperConfirm'),
+                      add: t('aqua.customVideo'),
+                      badge: t('aqua.builtinBadge'),
+                      empty: t('aqua.videoEmptyHint'),
+                    }}
+                    onPick={setVideo}
+                    onAdd={() => { videoRef.current?.click() }}
+                    onDelete={removeCustomVideos}
+                    addDisabled={customVideos.length >= MAX_CUSTOM_VIDEOS}
+                  />
+                </div>
+                <SettingRow
+                  title={t('aqua.videoBlur')}
+                  control={<Knob bare label={t('aqua.videoBlur')} value={videoBlur} min={0} max={40} step={0.5} unit="px" onChange={setVideoBlur} />}
+                  reset={<RowReset dirty={videoBlur !== 6} label={resetLabel} title={resetTitle} onClick={() => { setVideoBlur(6) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.videoBrightness')}
+                  control={<Knob bare label={t('aqua.videoBrightness')} value={videoBrightness} min={0} max={100} step={1} unit="%" onChange={setVideoBrightness} />}
+                  reset={<RowReset dirty={videoBrightness !== 45} label={resetLabel} title={resetTitle} onClick={() => { setVideoBrightness(45) }} />}
+                />
+                <div className={s.cardHint}>{t('aqua.videoHint')}</div>
+              </>
+            )}
+
+            <SettingRow
+              title={t('aqua.bgBrightness')}
+              hint={t('aqua.bgBrightnessHint')}
+              control={<Knob bare label={t('aqua.bgBrightness')} value={bgBrightness} min={-100} max={100} step={1} unit="%" onChange={setBgBrightness} />}
+              reset={<RowReset dirty={bgBrightness !== 0} label={resetLabel} title={resetTitle} onClick={() => { setBgBrightness(0) }} />}
+            />
+            <SettingRow
+              title={t('aqua.textHalo')}
+              hint={t('aqua.textHaloHint')}
+              control={<Switch checked={textHalo} label={t('aqua.textHalo')} onChange={setTextHalo} />}
+            />
+          </div>
+          </section>
+        )}
+
+        {/* ===================== 04 文字 ===================== */}
+        {section === 'typography' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="typography">
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.fontsGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.importFontHint')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.fontText')}
+              hint={t('aqua.fontTextHint')}
+              control={(
+                <>
+                  <FontPicker
+                    bare
+                    label={t('aqua.fontText')}
+                    value={idOf(textFontOptions, fontText)}
+                    options={pickerOptions(textFontOptions)}
+                    onChange={(id) => { setFontText(stackOf(textFontOptions, id)) }}
+                    onRestore={resetFontText}
+                    restoreLabel={t('aqua.fontRestoreAll')}
+                    deleteLabel={t('aqua.deleteFont')}
+                  />
+                  <button type="button" className={css.importBtn} onClick={() => { fontFileRef.current?.click() }}>
+                    {t('aqua.importFont')}
+                  </button>
+                  <input
+                    ref={fontFileRef}
+                    type="file"
+                    accept=".ttf,.otf,.woff,.woff2"
+                    className={css.fileInput}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      onFontFileChosen(file)
+                    }}
+                  />
+                </>
+              )}
+              reset={<RowReset dirty={fontText !== ''} label={resetLabel} title={resetTitle} onClick={resetFontText} />}
+            />
+            <SettingRow
+              title={t('aqua.fontCode')}
+              hint={t('aqua.fontCodeHint')}
+              control={(
+                <FontPicker
+                  bare
+                  label={t('aqua.fontCode')}
+                  value={idOf(codeFontOptions, fontCode)}
+                  options={pickerOptions(codeFontOptions)}
+                  onChange={(id) => { setFontCode(stackOf(codeFontOptions, id)) }}
+                  onRestore={resetFontCode}
+                  restoreLabel={t('aqua.fontRestoreAll')}
+                  deleteLabel={t('aqua.deleteFont')}
+                />
+              )}
+              reset={<RowReset dirty={fontCode !== ''} label={resetLabel} title={resetTitle} onClick={resetFontCode} />}
+            />
+            <SettingRow
+              title={t('aqua.fontTerminal')}
+              hint={t('aqua.fontTerminalHint')}
+              control={(
+                <FontPicker
+                  bare
+                  label={t('aqua.fontTerminal')}
+                  value={idOf(codeFontOptions, fontTerminal)}
+                  options={pickerOptions(codeFontOptions)}
+                  onChange={(id) => { setFontTerminal(stackOf(codeFontOptions, id)) }}
+                  onRestore={() => { setFontTerminal('') }}
+                  restoreLabel={t('aqua.fontRestoreAll')}
+                  deleteLabel={t('aqua.deleteFont')}
+                />
+              )}
+              reset={<RowReset dirty={fontTerminal !== ''} label={resetLabel} title={resetTitle} onClick={() => { setFontTerminal('') }} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.scopeGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.scopeWeightHint')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.scopeCodeWeight')}
+              control={<WeightSelect label={t('aqua.scopeCodeWeight')} value={scopeCodeWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeCodeWeight} />}
+              reset={<RowReset dirty={scopeCodeWeight !== 0} label={resetLabel} title={resetTitle} onClick={() => { setScopeCodeWeight(0) }} />}
+            />
+            <SettingRow
+              title={t('aqua.scopeTerminalWeight')}
+              control={<WeightSelect label={t('aqua.scopeTerminalWeight')} value={scopeTerminalWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeTerminalWeight} />}
+              reset={<RowReset dirty={scopeTerminalWeight !== 0} label={resetLabel} title={resetTitle} onClick={() => { setScopeTerminalWeight(0) }} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.sizeGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.fontSizeHint')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.fontSizeText')}
+              control={<Knob bare label={t('aqua.fontSizeText')} value={fontSizeText} min={10} max={22} step={1} unit="px" onChange={(value) => { setFontSizeRole('text', value) }} />}
+              reset={<RowReset dirty={fontSizeText !== 14} label={resetLabel} title={resetTitle} onClick={() => { resetFontSizeRole('text') }} />}
+            />
+            <SettingRow
+              title={t('aqua.fontSizeCode')}
+              control={<Knob bare label={t('aqua.fontSizeCode')} value={fontSizeCode} min={10} max={16} step={1} unit="px" onChange={(value) => { setFontSizeRole('code', value) }} />}
+              reset={<RowReset dirty={fontSizeCode !== 11} label={resetLabel} title={resetTitle} onClick={() => { resetFontSizeRole('code') }} />}
+            />
+            <SettingRow
+              title={t('aqua.fontSizeTerminal')}
+              control={<Knob bare label={t('aqua.fontSizeTerminal')} value={fontSizeTerminal} min={10} max={20} step={1} unit="px" onChange={(value) => { setFontSizeRole('terminal', value) }} />}
+              reset={<RowReset dirty={fontSizeTerminal !== 13} label={resetLabel} title={resetTitle} onClick={() => { resetFontSizeRole('terminal') }} />}
+            />
+            <SettingRow
+              title={t('aqua.lineHeight')}
+              hint={t('aqua.lineHeightHint')}
+              control={<Knob bare label={t('aqua.lineHeight')} value={lineHeight} min={1} max={2.5} step={0.05} unit="" onChange={setLineHeight} />}
+              reset={<RowReset dirty={lineHeight !== 1.5} label={resetLabel} title={resetTitle} onClick={resetLineHeight} />}
+              preview={<PreviewBubble text={t('aqua.previewLineHeight')} style={{ lineHeight }} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.weightGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.weightHint')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.weightBody')}
+              control={<Knob bare label={t('aqua.weightBody')} value={weightBody} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightBody} />}
+              reset={<RowReset dirty={weightBody !== 400} label={resetLabel} title={resetTitle} onClick={() => { setWeightBody(400) }} />}
+              preview={<PreviewBubble text={t('aqua.previewBodyWeight')} style={{ fontWeight: weightBody }} />}
+            />
+            <SettingRow
+              title={t('aqua.weightHeading')}
+              control={<Knob bare label={t('aqua.weightHeading')} value={weightHeading} min={400} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setWeightHeading} />}
+              reset={<RowReset dirty={weightHeading !== 600} label={resetLabel} title={resetTitle} onClick={() => { setWeightHeading(600) }} />}
+              preview={<PreviewBubble text={t('aqua.previewHeadingWeight')} style={{ fontWeight: weightHeading, fontSize: 15 }} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.hintGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.hintGroupHint')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.hintFont')}
+              hint={t('aqua.hintFontHint')}
+              control={(
+                <FontPicker
+                  bare
+                  label={t('aqua.hintFont')}
+                  value={hintFont === '' ? 'follow' : (idOf(textFontOptions, hintFont) === 'theme' ? 'follow' : idOf(textFontOptions, hintFont))}
+                  options={hintFontOptions}
+                  onChange={(id) => { setHintFont(id === 'follow' ? '' : stackOf(textFontOptions, id)) }}
+                  restoreLabel={t('aqua.fontRestoreAll')}
+                  deleteLabel={t('aqua.deleteFont')}
+                />
+              )}
+              reset={<RowReset dirty={hintFont !== ''} label={resetLabel} title={resetTitle} onClick={() => { setHintFont('') }} />}
+            />
+            <SettingRow
+              title={t('aqua.hintWeight')}
+              control={<Knob bare label={t('aqua.hintWeight')} value={hintWeight} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={setHintWeight} />}
+              reset={<RowReset dirty={hintWeight !== 400} label={resetLabel} title={resetTitle} onClick={() => { setHintWeight(400) }} />}
+            />
+            <SettingRow
+              title={t('aqua.hintOpacity')}
+              control={<Knob bare label={t('aqua.hintOpacity')} value={hintOpacity} min={40} max={100} step={5} unit="%" onChange={setHintOpacity} />}
+              reset={<RowReset dirty={hintOpacity !== 80} label={resetLabel} title={resetTitle} onClick={() => { setHintOpacity(80) }} />}
+            />
+          </div>
+
+
+          </section>
+        )}
+
+        {/* ===================== 05 分区调整 ===================== */}
+        {section === 'regions' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="regions">
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.regionsCard')}</div>
+              <div className={s.cardNote}>{t('aqua.regionWeights')}</div>
+            </div>
+            {regionRows.map(region => {
+              const open = openRegionMap[region.key] === true
+              const label = (value: number) => (value === 0 ? t('aqua.weightFollow') : String(value))
+              const regionDirty = region.body !== 0 || region.heading !== 0
+                || region.hintW !== 400 || region.hintO !== 92 || region.hintC !== ''
+              return (
+                <div key={region.key} className={s.accordion}>
+                  <button
+                    type="button"
+                    className={s.accordionHead}
+                    aria-expanded={open}
+                    onClick={() => { setOpenRegionMap(prev => ({ ...prev, [region.key]: !open })) }}
+                  >
+                    <span className={s.accChevron} data-open={open}>▸</span>
+                    <span>{region.label}</span>
+                    {regionDirty && <span className={s.navDot} aria-hidden="true" />}
+                    <span className={s.accSummary}>{label(region.body) + ' / ' + label(region.heading)}</span>
+                  </button>
+                  {open && (
+                    <div className={s.accBody}>
+                      <SettingRow
+                        title={t('aqua.weightColumn')}
+                        control={<WeightSelect label={region.label + ' ' + t('aqua.weightColumn')} value={region.body} followLabel={t('aqua.weightFollow')} onChange={(value) => { setRegionWeight(region.key, 'body', value) }} />}
+                        reset={<RowReset dirty={region.body !== 0} label={resetLabel} title={resetTitle} onClick={() => { setRegionWeight(region.key, 'body', 0) }} />}
+                      />
+                      <SettingRow
+                        title={t('aqua.weightHeadingColumn')}
+                        control={<WeightSelect label={region.label + ' ' + t('aqua.weightHeadingColumn')} value={region.heading} followLabel={t('aqua.weightFollow')} onChange={(value) => { setRegionWeight(region.key, 'heading', value) }} />}
+                        reset={<RowReset dirty={region.heading !== 0} label={resetLabel} title={resetTitle} onClick={() => { setRegionWeight(region.key, 'heading', 0) }} />}
+                      />
+                      <div className={s.subHead}>{t('aqua.regionHintGroup')}</div>
+                      <SettingRow
+                        title={t('aqua.hintWeight')}
+                        control={<WeightSelect label={region.label + ' ' + t('aqua.hintWeight')} value={region.hintW} followLabel={t('aqua.weightFollow')} onChange={(value) => { setRegionHintNumber(region.key, 'weight', value) }} />}
+                        reset={<RowReset dirty={region.hintW !== 400} label={resetLabel} title={resetTitle} onClick={() => { setRegionHintNumber(region.key, 'weight', 0) }} />}
+                      />
+                      <SettingRow
+                        title={t('aqua.hintOpacity')}
+                        control={(
+                          <ValueSelect
+                            label={region.label + ' ' + t('aqua.hintOpacity')}
+                            value={region.hintO}
+                            followLabel={t('aqua.weightFollow')}
+                            options={HINT_OPACITY_STEPS}
+                            render={(value) => `${value}%`}
+                            onChange={(value) => { setRegionHintNumber(region.key, 'opacity', value) }}
+                          />
+                        )}
+                        reset={<RowReset dirty={region.hintO !== 92} label={resetLabel} title={resetTitle} onClick={() => { setRegionHintNumber(region.key, 'opacity', 0) }} />}
+                      />
+                      <SettingRow
+                        title={t('aqua.hintColor')}
+                        control={(
+                          <ColorDots
+                            bare
+                            label={t('aqua.hintColor')}
+                            value={region.hintC}
+                            options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                            onChange={(id) => { setRegionHintColor(region.key, id) }}
+                          />
+                        )}
+                        reset={<RowReset dirty={region.hintC !== ''} label={resetLabel} title={resetTitle} onClick={() => { setRegionHintColor(region.key, '') }} />}
+                      />
+                      <div className={s.row}>
+                        <div className={s.rowText}>
+                          <div className={s.rowHint}>{t('aqua.regionResetHint')}</div>
+                        </div>
+                        <div className={s.rowCtl}>
+                          <button type="button" className={css.textBtn} onClick={() => { resetRegion(region.key) }}>
+                            {t('aqua.regionReset')}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+            <div className={s.cardHint}>{t('aqua.regionWeightsHint')}</div>
+            <div className={s.row}>
+              <div className={s.rowText}>
+                <div className={s.rowHint}>{t('aqua.regionWeights')}</div>
+              </div>
+              <div className={s.rowCtl}>
+                <button type="button" className={css.textBtn} onClick={() => { resetRegionWeights(); resetRegionHints() }}>
+                  {t('aqua.resetAllRegions')}
                 </button>
               </div>
-            </Collapsible>
-          )
-        })}
-        <div className={css.fieldRow}>
-          <span className={css.knobHint}>{t('aqua.regionWeightsHint')}</span>
-          <button
-            type="button"
-            className={css.textBtn}
-            onClick={() => { resetRegionWeights(); resetRegionHints() }}
-          >
-            {t('aqua.resetAllRegions')}
-          </button>
-        </div>
-      </Collapsible>
+            </div>
+          </div>
 
-      {/* 装饰：环境 + 悬停 + 子菜单交互 */}
-      <Collapsible
-        title={t('aqua.decorGroup')}
-        open
-        visible={tab === 'decor'}
-        hideHeader
-      >
-        <div className={css.miniTitle}>{t('aqua.decorAmbient')}</div>
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.whale')}</span>
-          <button
-            type="button"
-            className={whale ? css.toggleOn : css.toggle}
-            aria-pressed={whale}
-            onClick={() => { setWhale(!whale) }}
-          >
-            <span className={css.check}>{whale && <IconCheckOutlineRegular />}</span>
-            {whale ? t('aqua.enable') : t('aqua.disable')}
-          </button>
-        </div>
-        {whale && (
-          <>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.whaleSize')} value={whaleSize} min={60} max={140} step={5} unit="%" onChange={setWhaleSize} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleSize(100) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.whaleOpacity')} value={whaleOpacity} min={0} max={100} step={5} unit="%" onChange={setWhaleOpacity} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleOpacity(100) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <ColorDots
-                label={t('aqua.whaleInk')}
-                value={whaleInk}
-                options={DECOR_INKS.map(item => ({
-                  id: item.id,
-                  label: optionLabel(item),
-                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
-                }))}
-                onChange={setWhaleInk}
-              />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setWhaleInk('') }} />
-            </div>
-          </>
-        )}
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.critters')}</span>
-          <button
-            type="button"
-            className={critters ? css.toggleOn : css.toggle}
-            aria-pressed={critters}
-            onClick={() => { setCritters(!critters) }}
-          >
-            <span className={css.check}>{critters && <IconCheckOutlineRegular />}</span>
-            {critters ? t('aqua.enable') : t('aqua.disable')}
-          </button>
-        </div>
-        {critters && (
-          <>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.crittersDensity')} value={crittersDensity} min={0} max={100} step={5} unit="%" onChange={setCrittersDensity} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCrittersDensity(60) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.crittersScale')} value={crittersScale} min={60} max={140} step={5} unit="%" onChange={setCrittersScale} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCrittersScale(100) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <ColorDots
-                label={t('aqua.critterInk')}
-                value={critterInk}
-                options={DECOR_INKS.map(item => ({
-                  id: item.id,
-                  label: optionLabel(item),
-                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
-                }))}
-                onChange={setCritterInk}
-              />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setCritterInk('') }} />
-            </div>
-          </>
-        )}
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.mesh')}</span>
-          <button
-            type="button"
-            className={mesh ? css.toggleOn : css.toggle}
-            aria-pressed={mesh}
-            onClick={() => { setMesh(!mesh) }}
-          >
-            <span className={css.check}>{mesh && <IconCheckOutlineRegular />}</span>
-            {mesh ? t('aqua.enable') : t('aqua.disable')}
-          </button>
-        </div>
-        {mesh && (
-          <>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.meshDensity')} value={meshDensity} min={0} max={100} step={5} unit="%" onChange={setMeshDensity} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshDensity(70) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <Knob label={t('aqua.meshScale')} value={meshScale} min={60} max={140} step={5} unit="%" onChange={setMeshScale} />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshScale(100) }} />
-            </div>
-            <div className={css.fieldRow}>
-              <ColorDots
-                label={t('aqua.meshInk')}
-                value={meshInk}
-                options={DECOR_INKS.map(item => ({
-                  id: item.id,
-                  label: optionLabel(item),
-                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
-                }))}
-                onChange={setMeshInk}
-              />
-              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshInk('') }} />
-            </div>
-          </>
+
+          </section>
         )}
 
-        <div className={css.miniTitle}>{t('aqua.decorHover')}</div>
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.spotlight')}</span>
-          <button
-            type="button"
-            className={spotlight ? css.toggleOn : css.toggle}
-            aria-pressed={spotlight}
-            onClick={() => { setSpotlight(!spotlight) }}
-          >
-            <span className={css.check}>{spotlight && <IconCheckOutlineRegular />}</span>
-            {spotlight ? t('aqua.enable') : t('aqua.disable')}
-          </button>
-        </div>
+        {/* ===================== 06 装饰与动效 ===================== */}
+        {section === 'decor' && (
+          <section className={`${s.section} ${s.flowIn}`} data-section="decor">
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.decorAmbient')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.whale')}
+              control={<Switch checked={whale} label={t('aqua.whale')} onChange={setWhale} />}
+            />
+            {whale && (
+              <>
+                <SettingRow
+                  title={t('aqua.whaleSize')}
+                  control={<Knob bare label={t('aqua.whaleSize')} value={whaleSize} min={60} max={140} step={5} unit="%" onChange={setWhaleSize} />}
+                  reset={<RowReset dirty={whaleSize !== 100} label={resetLabel} title={resetTitle} onClick={() => { setWhaleSize(100) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.whaleOpacity')}
+                  control={<Knob bare label={t('aqua.whaleOpacity')} value={whaleOpacity} min={0} max={100} step={5} unit="%" onChange={setWhaleOpacity} />}
+                  reset={<RowReset dirty={whaleOpacity !== 100} label={resetLabel} title={resetTitle} onClick={() => { setWhaleOpacity(100) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.whaleInk')}
+                  control={(
+                    <ColorDots
+                      bare
+                      label={t('aqua.whaleInk')}
+                      value={whaleInk}
+                      options={DECOR_INKS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                      onChange={setWhaleInk}
+                    />
+                  )}
+                  reset={<RowReset dirty={whaleInk !== ''} label={resetLabel} title={resetTitle} onClick={() => { setWhaleInk('') }} />}
+                />
+              </>
+            )}
 
-        <div className={css.miniTitle}>{t('aqua.submenuGroup')}</div>
-        <div className={css.row}>
-          <span className={css.rowLabel}>{t('aqua.submenuHold')}</span>
-          <button
-            type="button"
-            className={submenuHold ? css.toggleOn : css.toggle}
-            aria-pressed={submenuHold}
-            title={t('aqua.submenuHoldHint')}
-            onClick={() => { setSubmenuHold(!submenuHold) }}
-          >
-            <span className={css.check}>{submenuHold && <IconCheckOutlineRegular />}</span>
-            {submenuHold ? t('aqua.enable') : t('aqua.disable')}
-          </button>
-        </div>
-      </Collapsible>
+            <SettingRow
+              title={t('aqua.critters')}
+              control={<Switch checked={critters} label={t('aqua.critters')} onChange={setCritters} />}
+            />
+            {critters && (
+              <>
+                <SettingRow
+                  title={t('aqua.crittersDensity')}
+                  control={<Knob bare label={t('aqua.crittersDensity')} value={crittersDensity} min={0} max={100} step={5} unit="%" onChange={setCrittersDensity} />}
+                  reset={<RowReset dirty={crittersDensity !== 60} label={resetLabel} title={resetTitle} onClick={() => { setCrittersDensity(60) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.crittersScale')}
+                  control={<Knob bare label={t('aqua.crittersScale')} value={crittersScale} min={60} max={140} step={5} unit="%" onChange={setCrittersScale} />}
+                  reset={<RowReset dirty={crittersScale !== 100} label={resetLabel} title={resetTitle} onClick={() => { setCrittersScale(100) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.critterInk')}
+                  control={(
+                    <ColorDots
+                      bare
+                      label={t('aqua.critterInk')}
+                      value={critterInk}
+                      options={DECOR_INKS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                      onChange={setCritterInk}
+                    />
+                  )}
+                  reset={<RowReset dirty={critterInk !== ''} label={resetLabel} title={resetTitle} onClick={() => { setCritterInk('') }} />}
+                />
+              </>
+            )}
+
+            <SettingRow
+              title={t('aqua.mesh')}
+              control={<Switch checked={mesh} label={t('aqua.mesh')} onChange={setMesh} />}
+            />
+            {mesh && (
+              <>
+                <SettingRow
+                  title={t('aqua.meshDensity')}
+                  control={<Knob bare label={t('aqua.meshDensity')} value={meshDensity} min={0} max={100} step={5} unit="%" onChange={setMeshDensity} />}
+                  reset={<RowReset dirty={meshDensity !== 70} label={resetLabel} title={resetTitle} onClick={() => { setMeshDensity(70) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.meshScale')}
+                  control={<Knob bare label={t('aqua.meshScale')} value={meshScale} min={60} max={140} step={5} unit="%" onChange={setMeshScale} />}
+                  reset={<RowReset dirty={meshScale !== 100} label={resetLabel} title={resetTitle} onClick={() => { setMeshScale(100) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.meshInk')}
+                  control={(
+                    <ColorDots
+                      bare
+                      label={t('aqua.meshInk')}
+                      value={meshInk}
+                      options={DECOR_INKS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+                      onChange={setMeshInk}
+                    />
+                  )}
+                  reset={<RowReset dirty={meshInk !== ''} label={resetLabel} title={resetTitle} onClick={() => { setMeshInk('') }} />}
+                />
+              </>
+            )}
+          </div>
+          </section>
+        )}
+      </div>
     </div>
   )
 }

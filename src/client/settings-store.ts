@@ -68,6 +68,8 @@ export interface AquaRowState {
   textHalo: boolean
   /** Cursor spotlight glow following the pointer over the glass panes. */
   spotlight: boolean
+  /** Cursor glow colour source: fluid hue or font palette accent. */
+  spotlightSource: 'fluid' | 'palette'
   /** Keep a hover-opened submenu open when the same row is clicked. */
   submenuHold: boolean
   /** Submenu/popup surface opacity, 0-100. */
@@ -201,6 +203,8 @@ export interface AquaSettingsPayload {
   /** Wallpaper text halo. */
   textHalo: boolean
   spotlight: boolean
+  /** Cursor glow colour source: fluid hue or font palette accent. */
+  spotlightSource: 'fluid' | 'palette'
   submenuHold: boolean
   menuOpacity: number
   chatAlpha: number
@@ -311,6 +315,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       critterInk: '',
       textHalo: true,
       spotlight: true,
+      spotlightSource: 'fluid',
       submenuHold: true,
       menuOpacity: 96,
       chatAlpha: 25,
@@ -401,6 +406,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.critterInk = next.critterInk
         d.textHalo = next.textHalo
         d.spotlight = next.spotlight
+        d.spotlightSource = next.spotlightSource
         d.submenuHold = next.submenuHold
         d.menuOpacity = next.menuOpacity
         d.chatAlpha = next.chatAlpha

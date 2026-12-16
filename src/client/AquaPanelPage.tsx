@@ -43,8 +43,9 @@ export function AquaPanelPage(props: AquaPanelPageComponentProps) {
 
   return (
     <div className={css.page}>
-      <div className={css.pageScroll}>
-        <div className={css.pageContent}>
+      {/* Fixed top bar: title card + master switch never scroll. */}
+      <div className={css.headWrap}>
+        <div className={css.headInner}>
           {/* A <header> on purpose: the theme's own card recipe keys off that
               element (`[data-dsh-float] header` + `::before`), which is how the
               host's 【插件】page head gets its border, radius, padding and
@@ -67,7 +68,12 @@ export function AquaPanelPage(props: AquaPanelPageComponentProps) {
               {enabled ? t('aqua.enable') : t('aqua.disable')}
             </button>
           </header>
+        </div>
+      </div>
 
+      {/* Only the area below the top bar scrolls. */}
+      <div className={css.pageScroll}>
+        <div className={css.pageContent}>
           {enabled && (
             <div className={css.body}>
               <AquaPanelContent {...props} />

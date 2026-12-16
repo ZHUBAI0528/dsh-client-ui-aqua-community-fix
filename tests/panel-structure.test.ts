@@ -1,17 +1,12 @@
 /**
- * Panel layout is built out of a few CSS-module classes, and one of them is a
- * HORIZONTAL flex row: `css.fieldRow`. Anything that lands inside it — a group
- * title, a stack of setting rows — stops being a block and gets squeezed onto
- * one line next to the control.
+ * Guardrails for the two-column settings page (2026-12 redesign).
  *
- * That is exactly what happened to the 字体颜色 tab: the `</div>` that should
- * have closed the palette picker's row was written a dozen lines too late, so
- * 「方案作用范围」 and its six channel toggles were nested inside the picker's
- * row and rendered crammed together. The JSX still compiled and the bundle
- * still loaded, so nothing complained — only the screenshot did.
- *
- * These checks are source-level on purpose: they need no DOM, no host stylesheet
- * and no rendering, and they fail loudly the moment the nesting slips again.
+ * The old layout was a horizontal TabBar plus Collapsible groups; the new one
+ * is a sticky six-category nav plus uniform SettingRow blocks (title + hint on
+ * the left, control column on the right). These checks are source-level on
+ * purpose — they need no DOM, no host stylesheet and no rendering, and catch
+ * the two regressions that matter: a half-migrated row missing its control,
+ * and an upgrade from the old `panelTab` key landing nowhere.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -23,44 +18,7 @@ const source = readFileSync(
 )
 const lines = source.split(/\r?\n/)
 
-/** Classes that must never appear inside a `fieldRow` (they are block-level). */
-const BLOCK_INSIDE_ROW = ['css.miniTitle', 'css.hintAfter']
-
-interface RowBlock {
-  /** 1-based line of the opening `<div className={css.fieldRow}>`. */
-  start: number
-  /** 1-based line of its matching `</div>`. */
-  end: number
-}
-
-/**
- * Scan every `fieldRow` opening tag and balance `<div ...>` against `</div>`
- * until depth returns to zero. Self-closing `<div />` tags are ignored.
- */
-function fieldRowBlocks(): RowBlock[] {
-  const blocks: RowBlock[] = []
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!/^\s*<div className=\{css\.fieldRow\}>/.test(lines[i])) continue
-    let depth = 0
-    let end = -1
-    for (let j = i; j < lines.length; j += 1) {
-      const line = lines[j]
-      const opens = (line.match(/<div(?=[\s>])/g) ?? []).length
-      const selfClosing = (line.match(/<div\b[^>]*\/>/g) ?? []).length
-      const closes = (line.match(/<\/div>/g) ?? []).length
-      depth += opens - selfClosing - closes
-      if (depth === 0) {
-        end = j
-        break
-      }
-    }
-    expect(end, `fieldRow opened on line ${i + 1} is never closed`).toBeGreaterThan(i)
-    blocks.push({ start: i + 1, end: end + 1 })
-  }
-  return blocks
-}
-
-describe('panel JSX structure', () => {
+describe('panel JSX structure (two-column settings page)', () => {
   it('keeps every <div> balanced', () => {
     const opens = (source.match(/<div(?=[\s>])/g) ?? []).length
     const selfClosing = (source.match(/<div\b[^>]*\/>/g) ?? []).length
@@ -69,35 +27,44 @@ describe('panel JSX structure', () => {
     expect(opens - selfClosing).toBe(closes)
   })
 
-  it('finds the horizontal flex rows it is meant to guard', () => {
-    // A no-op scan would make every assertion below vacuous.
-    expect(fieldRowBlocks().length).toBeGreaterThan(10)
+  it('routes every setting through SettingRow instead of the old tabs/groups', () => {
+    const rows = (source.match(/<SettingRow\b/g) ?? []).length
+    const controls = (source.match(/\bcontrol=\{/g) ?? []).length
+    // A row without a control would render an empty right column.
+    expect(rows).toBeGreaterThan(40)
+    expect(controls).toBe(rows)
+    expect(source).not.toMatch(/\bTabBar\b/)
+    expect(source).not.toMatch(/\bCollapsible\b/)
+    expect(source).toMatch(/from '\.\/AquaPanelContent\.tsx'|from '\.\/AquaSettings\.module\.css'/)
   })
 
-  it('never nests a group title or a block hint inside a flex row', () => {
-    const offenders: string[] = []
-    for (const { start, end } of fieldRowBlocks()) {
-      for (let j = start; j < end - 1; j += 1) {
-        const line = lines[j]
-        for (const cls of BLOCK_INSIDE_ROW) {
-          if (line.includes(cls)) offenders.push(`line ${j + 1}: ${line.trim()} (row opened at ${start})`)
-        }
-      }
+  it('scrolls to the same six categories the nav prints', () => {
+    const order = source.match(/const SECTION_ORDER = \[([^\]]+)\]/)
+    expect(order).not.toBeNull()
+    const ids = order![1].split(',').map(part => part.trim().replace(/['"\s]/g, '')).filter(Boolean)
+    expect(ids).toEqual(['appearance', 'glass', 'background', 'typography', 'regions', 'decor'])
+    for (const id of ids) {
+      expect(source).toContain(`data-section="${id}"`)
     }
-    expect(offenders).toEqual([])
   })
 
-  it('keeps the palette channel toggles out of the palette picker row', () => {
-    // The exact regression from the screenshot: the toggles must be siblings of
-    // the picker row, not descendants of it.
-    const channelBlock = fieldRowBlocks().find(({ start, end }) =>
-      lines.slice(start - 1, end - 1).some(line => line.includes('PALETTE_CHANNELS.map')),
-    )
-    expect(channelBlock, 'PALETTE_CHANNELS.map is nested inside a fieldRow').toBeUndefined()
+  it('migrates the old six-tab persistence into the new five-category key', () => {
+    expect(source).toContain("'dsh.ui-aqua.panelSection'")
+    expect(source).toContain("'dsh.ui-aqua.panelTab'")
+    const map = source.match(/const LEGACY_TAB_MAP[^=]*=\s*\{([\s\S]*?)\}/)
+    expect(map).not.toBeNull()
+    for (const oldId of ['glass', 'background', 'fonts', 'colors', 'regions', 'decor']) {
+      expect(map![1]).toMatch(new RegExp(`\\b${oldId}:\\s*'[a-z]+'`))
+    }
+  })
 
-    const channelLine = lines.findIndex(line => line.includes('PALETTE_CHANNELS.map')) + 1
-    expect(channelLine).toBeGreaterThan(0)
-    const enclosing = fieldRowBlocks().filter(({ start, end }) => channelLine > start && channelLine < end)
-    expect(enclosing).toEqual([])
+  it('keeps the palette channel toggles in their own stacked row', () => {
+    const marker = "title={t('aqua.paletteChannels')}"
+    const at = lines.findIndex(line => line.includes(marker))
+    expect(at).toBeGreaterThan(-1)
+    // The channel grid must sit below the palette picker's own SettingRow, not
+    // nested inside its option list.
+    const channelMapAt = lines.findIndex(line => line.includes('PALETTE_CHANNELS.map'))
+    expect(channelMapAt).toBeGreaterThan(at)
   })
 })

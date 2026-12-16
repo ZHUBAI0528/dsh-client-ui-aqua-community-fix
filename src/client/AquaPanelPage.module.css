@@ -7,30 +7,59 @@
   min-width: 0;
   height: 100%;
   min-height: 0;
+  box-sizing: border-box;
+  /* The centre column itself now carries the same 12px top/bottom inset as
+     the floating sidebar card, so the page fills it flush and the nav footer
+     lands exactly on the sidebar's lower edge. */
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-bg-base);
   font-size: 14px;
   line-height: 1.6;
   display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
+/* Fixed top bar: the heading card never scrolls. Only `.pageScroll` below it
+   moves, so the glass theme title + master switch stay in place. */
+.headWrap {
+  flex: none;
+  width: 100%;
+}
+
+.headInner {
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0 auto;
+  /* Slightly tighter on the left than the right so the content sits closer to
+     the sidebar; the asymmetric padding also gives the clipped right edge
+     breathing room in narrow windows. */
+  padding: 0 clamp(20px, 3vw, 40px) 0 clamp(14px, 1.8vw, 26px);
+}
+
 .pageScroll {
-  scrollbar-gutter: stable;
-  --dsh-scrollbar-width: 9px;
-  --dsh-scrollbar-thumb-border: 2px;
+  /* Not the scroller any more: it just hands the remaining height to the
+     workspace. Only the detail column (`.main`) scrolls; the category nav
+     stays fixed and cannot be dragged with the page. */
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .pageContent {
-  max-width: 960px;
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   margin: 0 auto;
-  /* No top clearance here: the heading is a card again (see `.master`) and
-     carries its own inset, exactly like the host's `page` which pads sides and
-     bottom only. */
-  padding: 0 clamp(24px, 4vw, 48px) 48px;
+  /* No max-width cap: the settings page follows the centre column's width at
+     every size. box-sizing is required because width:100% + padding without
+     it overflowed the pane by the padding width and clipped the right column. */
+  padding: 0 clamp(20px, 3vw, 40px) 0 clamp(14px, 1.8vw, 26px);
+  display: flex;
+  flex-direction: column;
 }
 
 /* Heading card — the SAME element contract the host's 【插件】page uses.
@@ -209,10 +238,13 @@ html:not([data-dsh-aqua]) .toggleOn {
 }
 
 .body {
-  /* The host's page shell spaces its children by 32px (`page { gap }`), with
-     the heading card's own 8px bottom padding on top of that. Matching it
-     keeps the card from crowding the first knob group. */
-  margin-top: 32px;
+  /* Below the fixed heading; fills the remaining height so the settings
+     workspace can pin its nav footer to the page boundary. */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
 }
 
 .page :focus-visible {

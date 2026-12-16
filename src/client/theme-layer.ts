@@ -340,6 +340,9 @@ function writeEnabled(value: boolean): void {
   }
 }
 
+/** Where the cursor-spotlight glow takes its colour from. */
+export type SpotlightColorSource = 'fluid' | 'palette'
+
 /** Tunable layer knobs, persisted independently of the enable flag. */
 export interface AquaSettings {
   /** Glass backdrop blur radius, px. */
@@ -405,6 +408,8 @@ export interface AquaSettings {
   meshInk: string
   /** Cursor spotlight glow that follows the pointer over the glass panes. */
   spotlight: boolean
+  /** Cursor glow colour source: the fluid hue or the text palette accent. */
+  spotlightSource: SpotlightColorSource
   /** Keep a hover-opened submenu open when the same row is clicked. */
   submenuHold: boolean
   /** Submenu/popup surface opacity, 0-100 (0 = clear glass, 100 = solid). */
@@ -535,6 +540,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   meshScale: 100,
   meshInk: '',
   spotlight: true,
+  spotlightSource: 'fluid',
   submenuHold: true,
   menuOpacity: 96,
   chatAlpha: 25,
@@ -717,6 +723,7 @@ const MESH_KEY = 'dsh.ui-aqua.mesh'
 /** Wallpaper text halo flag. */
 const TEXT_HALO_KEY = 'dsh.ui-aqua.textHalo'
 const SPOTLIGHT_KEY = 'dsh.ui-aqua.spotlight'
+const SPOTLIGHT_SOURCE_KEY = 'dsh.ui-aqua.spotlightSource'
 const SUBMENU_HOLD_KEY = 'dsh.ui-aqua.submenuHold'
 
 /** Region → the two settings fields that carry its body / heading weight. */
@@ -973,6 +980,24 @@ function readSpotlight(): boolean {
 function writeSpotlight(value: boolean): void {
   try {
     localStorage.setItem(SPOTLIGHT_KEY, String(value))
+  } catch {
+    /* in-memory state still applies for this tab */
+  }
+}
+
+/** Read the cursor glow colour source ('fluid' when absent or unknown). */
+function readSpotlightSource(): SpotlightColorSource {
+  try {
+    return localStorage.getItem(SPOTLIGHT_SOURCE_KEY) === 'palette' ? 'palette' : 'fluid'
+  } catch {
+    return 'fluid'
+  }
+}
+
+/** Persist the cursor glow colour source. */
+function writeSpotlightSource(value: SpotlightColorSource): void {
+  try {
+    localStorage.setItem(SPOTLIGHT_SOURCE_KEY, value)
   } catch {
     /* in-memory state still applies for this tab */
   }
@@ -1386,6 +1411,7 @@ export class AquaLayer {
       critters: readCritters(),
       mesh: readMesh(),
       spotlight: readSpotlight(),
+      spotlightSource: readSpotlightSource(),
       submenuHold: readSubmenuHold(),
       menuOpacity: readSetting('menuOpacity'),
       wallpaperBlur: readSetting('wallpaperBlur'),
@@ -1443,6 +1469,58 @@ export class AquaLayer {
     this.enabled = value
     writeEnabled(value)
     this.sync()
+  }
+
+  /**
+   * Restore every glass-theme setting to its shipped default: host fonts and
+   * font sizes go back to the host's own, appearance returns to 跟随系统, and
+   * every persisted knob is dropped (the enable flag and the user's wallpaper /
+   * video catalogues are kept), then the layer rebuilds from the defaults.
+   */
+  resetAll(): void {
+    for (const role of ['text', 'code', 'terminal'] as const) {
+      try {
+        this.ctx.theme.setFontFamily(role, '')
+      } catch {
+        /* host refused — the empty persisted value still lets the panel show default */
+      }
+      try {
+        this.ctx.theme.setFontSize(role, FONT_SIZE_SPECS[role].default)
+      } catch {
+        /* host refused — refreshThemeTypography below keeps the reported value */
+      }
+    }
+    try {
+      this.ctx.theme.setTheme('system')
+    } catch {
+      /* host keeps its own preference; reloadSettings reads what is in force */
+    }
+    try {
+      const keep = new Set<string>([
+        AQUA_ENABLED_KEY,
+        CUSTOM_IMAGES_KEY,
+        CUSTOM_VIDEOS_KEY,
+        MIGRATED_KEY,
+        BG_SCALE_MARKER,
+        GLASS_SPLIT_MARKER,
+        BG_SOURCE_SPLIT_MARKER,
+        REGION_FOLLOW_MARKER,
+      ])
+      const drop: string[] = []
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i)
+        if (key !== null && key.startsWith('dsh.ui-aqua.') && !keep.has(key)) drop.push(key)
+      }
+      for (const key of drop) localStorage.removeItem(key)
+    } catch {
+      /* in-memory reset still applies for this tab */
+    }
+    this.reloadSettings()
+    this.dark = this.resolveScheme()
+    if (this.enabled) {
+      this.scheduleApply()
+      this.refreshThemeTypography()
+    }
   }
 
   /** Set the glass blur radius (px). */
@@ -1787,6 +1865,14 @@ export class AquaLayer {
     if (value === this.settings.spotlight) return
     this.settings.spotlight = value
     writeSpotlight(value)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Pick where the cursor glow's colour comes from (fluid hue / palette accent). */
+  setSpotlightSource(value: SpotlightColorSource): void {
+    if (value === this.settings.spotlightSource) return
+    this.settings.spotlightSource = value
+    writeSpotlightSource(value)
     if (this.enabled) this.scheduleApply()
   }
 
@@ -2455,12 +2541,26 @@ export class AquaLayer {
     style.setProperty('--dsh-aqua-frost', String(Math.min(this.settings.frost / 50, 1.4)))
     // The new-session button's frost rides the same knob, +20 points.
     style.setProperty('--dsh-aqua-surface-frost', String(Math.min((this.settings.frost + 20) / 50, 1.4)))
-    // The cursor glow follows the fluid tone — same hue as the bloom stops,
-    // so 色调 320 glows the same cyan-blue as the water.
-    const glowHue = ((this.settings.fluidHue + HUE_BASE) % 360 + 360) % 360
-    style.setProperty('--dsh-aqua-spot-color', this.dark
-      ? `hsla(${glowHue}, 90%, 62%, 0.17)`
-      : `hsla(${glowHue}, 90%, 45%, 0.16)`)
+    // Cursor glow colour, two selectable sources:
+    // - 'fluid' (default): same hue as the fluid bloom stops, so 色调 320 glows
+    //   the same cyan-blue as the water;
+    // - 'palette': the active font colour scheme's accent (light/dark half
+    //   picked by the current appearance), so switching 配色方案 repaints it.
+    //   The "follow theme" scheme ships blank accents; its glow falls back to
+    //   the host accent token instead of a hard-coded colour.
+    if (this.settings.spotlightSource === 'palette') {
+      const scheme = findPalette(this.settings.palette)
+      const accent = (this.dark ? scheme.dark : scheme.light).accent
+      const pct = this.dark ? 17 : 16
+      style.setProperty('--dsh-aqua-spot-color', accent !== ''
+        ? `color-mix(in srgb, ${accent} ${pct}%, transparent)`
+        : `color-mix(in srgb, var(--dsw-alias-label-primary-bluish, #6fb1ff) ${pct}%, transparent)`)
+    } else {
+      const glowHue = ((this.settings.fluidHue + HUE_BASE) % 360 + 360) % 360
+      style.setProperty('--dsh-aqua-spot-color', this.dark
+        ? `hsla(${glowHue}, 90%, 62%, 0.17)`
+        : `hsla(${glowHue}, 90%, 45%, 0.16)`)
+    }
     style.setProperty('--dsh-aqua-wallpaper-blur', `${this.settings.wallpaperBlur}px`)
     style.setProperty('--dsh-aqua-wallpaper-frost', String(this.settings.wallpaperFrost / 100))
     // Video wallpaper: blur rides the video's own filter; brightness drives
@@ -2468,25 +2568,21 @@ export class AquaLayer {
     // capped at 0.65 so the film never goes fully black).
     style.setProperty('--dsh-aqua-video-blur', `${this.settings.videoBlur}px`)
     style.setProperty('--dsh-aqua-video-dim', String(((100 - this.settings.videoBrightness) / 100) * 0.65))
-    // 玻璃亮度: 0 = the shipped look, and the DIRECTION is scheme-dependent —
-    // right means "brighter" in the light appearance and "dimmer" in the dark
-    // one, so dragging toward the stronger end always deepens the current look
-    // instead of fighting it. Each appearance now keeps its OWN signed number,
-    // so flipping 外观 reads that side's value instead of reinterpreting the
-    // other side's — the knob can no longer appear to flip under the user.
+    // 玻璃亮度: 0 = the shipped look. One direction everywhere: right (positive)
+    // brightens, left (negative) dims — no longer inverting with the scheme.
+    // Each appearance still keeps its own signed value.
     const glassBrightness = this.dark ? this.settings.glassBrightnessDark : this.settings.glassBrightnessLight
-    const glassDim = this.dark ? Math.max(0, glassBrightness) : Math.max(0, -glassBrightness)
-    const glassLift = this.dark ? Math.max(0, -glassBrightness) : Math.max(0, glassBrightness)
+    const glassDim = Math.max(0, -glassBrightness)
+    const glassLift = Math.max(0, glassBrightness)
     style.setProperty('--dsh-aqua-glass-dim', `${(glassDim / 100) * 45}%`)
     style.setProperty('--dsh-aqua-glass-lift', `${(glassLift / 100) * 30}%`)
-    // 背景亮度: the same symmetric scale AND the same scheme-dependent
-    // direction — right brightens on light, dims on dark. The value is picked by
-    // the CURRENT backdrop source first (a dim tuned over the fluid board
-    // flattens a photograph) and by the appearance second.
+    // 背景亮度: same unified direction — right brightens, left dims, in both
+    // appearances. The value is still picked by backdrop source first and by
+    // appearance second.
     const brightnessField = BG_BRIGHTNESS_FIELDS[this.settings.background][this.dark ? 'dark' : 'light']
     const brightness = this.settings[brightnessField]
-    const toBlack = this.dark ? Math.max(0, brightness) : Math.max(0, -brightness)
-    const toWhite = this.dark ? Math.max(0, -brightness) : Math.max(0, brightness)
+    const toBlack = Math.max(0, -brightness)
+    const toWhite = Math.max(0, brightness)
     style.setProperty('--dsh-aqua-brightness-black', String(toBlack / 100))
     style.setProperty('--dsh-aqua-brightness-white', String(toWhite / 100))
     // Chat surface veil: one knob, scheme-split the same way — light mode
@@ -2499,6 +2595,16 @@ export class AquaLayer {
     const chatVeil = String(this.settings.chatAlpha / 100)
     style.setProperty('--dsh-aqua-chat-black', chatVeil)
     style.setProperty('--dsh-aqua-chat-white', chatVeil)
+    // Centre-sheet fill strength follows the active route's blur knob: 0 px =
+    // fully clear sheet, 14 px (shipped default) = the original chatAlpha,
+    // higher = denser frost (capped at 1.6×). The sheet's backdrop blur uses
+    // the same knob via --dsh-aqua-sheet-blur in aqua.css, so one slider now
+    // visibly controls both the blur and the milky layer of that glass.
+    const veilBase = this.settings.chatAlpha / 100
+    const chatFade = Math.min(1.6, Math.max(0, this.settings.blurChat / 14))
+    const pagesFade = Math.min(1.6, Math.max(0, this.settings.blurPages / 14))
+    style.setProperty('--dsh-aqua-chat-veil', String(veilBase * chatFade))
+    style.setProperty('--dsh-aqua-pages-veil', String(veilBase * pagesFade))
     // Popup surfaces have their own opacity knob: they float over dense text,
     // so they must be able to go near-solid independently of the card frost.
     style.setProperty('--dsh-aqua-menu-opacity', String(this.settings.menuOpacity))
