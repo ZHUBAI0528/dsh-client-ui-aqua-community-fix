@@ -1251,6 +1251,65 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   width: 100% !important;
 }
 
+/* ---------- Right workbench: the right sidebar as the SAME floating glass
+   card as the left sidebar, mirrored.
+
+   The host's right column is `[data-sidebar-right-panel]` (absolute, right:0,
+   full height, width var). The panes inside are dockkit tab hosts; both the
+   host's `.tabHost` and the plugins filling them (dsh-better-sidebar's
+   explorer / changes / clues roots) paint `--dsw-alias-bg-base` opaquely, so
+   the glass layer alone would sit behind a flat wall. The variable is
+   re-declared INSIDE the open panel only: every pane root turns transparent
+   and reveals the glass, while dialogs, menus and floating panels mounted
+   outside the panel keep their own surface.
+
+   Geometry stays inside the panel's own box: the frame's column track is
+   driven by `--dsh-sidebar-right-panel-width` (an inline var we must not
+   touch), so the panel shrinks by 24px and insets 12px from the right and
+   the vertical edges — its left edge lands exactly where the host puts it.
+   Only the docked ('push') and open state is styled; fullscreen overlays and
+   the closed (slid-out) state keep the host's own rendering. */
+[data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open] {
+  top: 12px;
+  bottom: 12px;
+  right: 12px;
+  width: calc(var(--dsh-sidebar-right-panel-width) - 24px);
+  border-radius: 20px;
+  isolation: isolate;
+  --dsw-alias-bg-base: transparent;
+}
+
+[data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid rgba(19, 45, 83, 0.26);
+  border-left: 1px solid rgba(150, 190, 245, 0.65);
+  border-radius: 20px;
+  background: var(--dsh-aqua-glass-card-light);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 10px 34px rgba(19, 45, 83, 0.16);
+  pointer-events: none;
+}
+
+[data-dsh-float] body[data-ds-dark-theme] [data-sidebar-right-panel='push'][data-sidebar-right-open]::before {
+  border-color: rgba(148, 180, 220, 0.32);
+  border-left: 1px solid rgba(148, 180, 220, 0.2);
+  background: var(--dsh-aqua-glass-card-dark);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 8px 30px rgba(2, 6, 14, 0.32);
+}
+
+/* The docked pane's own left hairline belonged to the flush panel edge; the
+   glass card's border now draws that edge, so drop the inner one. */
+[data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-host='dock'][data-dockkit-column='0'] > [data-dockkit-pane] {
+  border-left-color: transparent;
+}
+
 /* ---------- Trajectory view: a glass panel aligned with the header card's
    left/right edges (16px insets), frosted like the other surfaces. ---------- */
 [data-dsh-float] [data-dsh-trajectory] {
