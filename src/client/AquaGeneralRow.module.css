@@ -13,6 +13,9 @@
  *   card stroke             0.5px --dsw-alias-settings-card-stroke
  *   card radius             --dsw-radius-xl      (not re-drawn here)
  *   group title             13px/22px, weight 500
+ * and the row box measured in the running app: the host row is 525 x 69, i.e.
+ * the card's full content width and 69px tall. Height is set as a minimum so a
+ * taller control (or a wrapped label) can still push it open.
  * The control follows the host's selects: 32px tall, 8px radius, hairline border,
  * layer fill, 14px label ink, brand fill when on.
  */
@@ -23,8 +26,9 @@
   gap: 12px;
   width: 100%;
   min-width: 0;
+  min-height: 69px;
   box-sizing: border-box;
-  padding: 10px 0;
+  padding: 0;
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
   line-height: 22px;
