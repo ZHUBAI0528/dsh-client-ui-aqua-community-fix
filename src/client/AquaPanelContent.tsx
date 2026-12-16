@@ -15,7 +15,7 @@ import {
   Collapsible, ColorDots, fileToDataUrl, FontPicker, Knob, PalettePicker, PreviewBubble, ResetButton, Segmented, TabBar, ValueSelect, WeightSelect,
   type FontPickerOption,
 } from './AquaControls.tsx'
-import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
+import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, PALETTE_CHANNELS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
 import { DECOR_INKS } from './decor-ink.ts'
 import { deleteImportedFont, ensureImportedFontFaces, FontImportError, releaseImportedFont, saveImportedFont, verifyImportedFont, type ImportedFont } from './font-store.ts'
 import { loadImageBlob, loadVideoCover } from './wallpaper-store.ts'
@@ -339,6 +339,8 @@ export interface AquaPanelContentInjected {
   setWeightBody: (value: number) => void
   setWeightHeading: (value: number) => void
   setPalette: (id: string) => void
+  /** Switch one palette channel on or off. */
+  setPaletteChannel: (id: string, enabled: boolean) => void
   resetFontText: () => void
   resetFontCode: () => void
   resetFontSizeRole: (role: FontRole) => void
@@ -407,7 +409,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
     setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
-    setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
+    setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
@@ -463,6 +465,8 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const weightBody = useStore(s => s.weightBody)
   const weightHeading = useStore(s => s.weightHeading)
   const palette = useStore(s => s.palette)
+  const paletteOff = useStore(s => s.paletteOff)
+  const paletteChannelsOff = paletteOff === '' ? [] : paletteOff.split(',')
   const preference = useStore(s => s.preference)
   const weightBodySidebar = useStore(s => s.weightBodySidebar)
   const weightHeadingSidebar = useStore(s => s.weightHeadingSidebar)
@@ -1004,6 +1008,25 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             onChange={setPalette}
           />
           <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetPalette} />
+        <div className={css.miniTitle}>{t('aqua.paletteChannels')}</div>
+        {PALETTE_CHANNELS.map(channel => {
+          const on = !paletteChannelsOff.includes(channel.id)
+          return (
+            <div className={css.row} key={channel.id}>
+              <span className={css.rowLabel}>{optionLabel(channel)}</span>
+              <button
+                type="button"
+                className={on ? css.toggleOn : css.toggle}
+                aria-pressed={on}
+                onClick={() => { setPaletteChannel(channel.id, !on) }}
+              >
+                <span className={css.check}>{on && <IconCheckOutlineRegular />}</span>
+                {on ? t('aqua.enable') : t('aqua.disable')}
+              </button>
+            </div>
+          )
+        })}
+        <div className={css.knobHint}>{t('aqua.paletteChannelsHint')}</div>
         </div>
         <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.textColorHint')}</div>
 

@@ -103,6 +103,7 @@ export function apply(ctx: ClientContext): void {
       weightBody: s.weightBody,
       weightHeading: s.weightHeading,
       palette: s.palette,
+      paletteOff: s.paletteOff,
       preference: s.preference,
       weightBodySidebar: s.weightBodySidebar,
       weightHeadingSidebar: s.weightHeadingSidebar,
@@ -320,6 +321,10 @@ export function apply(ctx: ClientContext): void {
       },
       setPalette: (id) => {
         layer.setPalette(id)
+        sync()
+      },
+      setPaletteChannel: (id, enabled) => {
+        layer.setPaletteChannel(id, enabled)
         sync()
       },
       setChatColor: (id) => {

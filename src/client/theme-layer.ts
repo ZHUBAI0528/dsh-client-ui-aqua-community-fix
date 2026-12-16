@@ -441,6 +441,8 @@ export interface AquaSettings {
   weightHeading: number
   /** Text-colour palette id (see typography.ts). */
   palette: string
+  /** Channels of the scheme the user switched OFF (comma list, '' = all on). */
+  paletteOff: string
   /** Appearance preference — the SAME value as 设置 → 外观 (light / dark / system). */
   preference: 'light' | 'dark' | 'system'
   /* Per-region weights. 0 means "follow the global body/heading weight". */
@@ -543,6 +545,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   weightBody: 400,
   weightHeading: 600,
   palette: 'ink',
+  paletteOff: '',
   /* Mirrored from the host theme service on every mount, never persisted here:
      setting it in 设置 or in this panel writes the same host field. */
   preference: 'system',
@@ -651,6 +654,7 @@ const BG_BRIGHTNESS_FIELDS = {
 /** String knob keys (font family, colors). */
 const STRING_KEYS = {
   palette: 'dsh.ui-aqua.palette',
+  paletteOff: 'dsh.ui-aqua.paletteOff',
   hintFont: 'dsh.ui-aqua.hintFont',
   /* The panel's own copy of the pick, purely so the dropdown renders the right
      entry. The host stays the owner of what is IN FORCE: it is written through
@@ -1402,6 +1406,7 @@ export class AquaLayer {
       hintOpacity: readSetting('hintOpacity'),
       hintFont: readStringSetting('hintFont'),
       palette: readStringSetting('palette'),
+      paletteOff: readStringSetting('paletteOff'),
       preference: this.readThemePreference(),
     }
   }
@@ -2054,6 +2059,18 @@ export class AquaLayer {
     if (this.enabled) this.scheduleApply()
   }
 
+  /** Switch one palette channel on or off (off = hand its tokens back). */
+  setPaletteChannel(id: string, enabled: boolean): void {
+    const off = this.settings.paletteOff === '' ? [] : this.settings.paletteOff.split(',')
+    const next = off.filter(entry => entry !== id)
+    if (!enabled) next.push(id)
+    const value = next.filter(entry => entry !== '').join(',')
+    if (value === this.settings.paletteOff) return
+    this.settings.paletteOff = value
+    writeStringSetting('paletteOff', value)
+    if (this.enabled) this.applyPaletteTokens()
+  }
+
   /** Pick a text-colour palette (each palette carries its own light/dark pair). */
   setPalette(id: string): void {
     if (id === this.settings.palette) return
@@ -2148,9 +2165,12 @@ export class AquaLayer {
     // is therefore recorded BEFORE the call so the nested run bails out here —
     // keying the guard on paletteDisposer instead deadlocks the boot: that field
     // is only assigned after overrideTokens() returns, i.e. never during emit.
-    if (this.appliedPalette === this.settings.palette) return
-    const tokens = paletteTokens(findPalette(this.settings.palette))
-    this.appliedPalette = this.settings.palette
+    const paletteKey = `${this.settings.palette}|${this.settings.paletteOff}`
+    // The channel set is part of the identity: toggling one has to rebuild the
+    // layer, exactly like picking another scheme.
+    if (this.appliedPalette === paletteKey) return
+    const tokens = paletteTokens(findPalette(this.settings.palette), this.settings.paletteOff === '' ? [] : this.settings.paletteOff.split(','))
+    this.appliedPalette = paletteKey
     this.paletteDisposer?.()
     this.paletteDisposer = undefined
     if (Object.keys(tokens).length === 0) return

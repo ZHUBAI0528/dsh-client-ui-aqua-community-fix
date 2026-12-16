@@ -412,9 +412,38 @@ export function chatColorValue(id: string, dark: boolean): string {
  * @param palette - the selected palette.
  * @returns token name → `{ light, dark }` pair map (empty when following the theme).
  */
-export function paletteTokens(palette: TextPalette): Record<string, { light: string, dark: string }> {
+/** One palette channel: host tokens a scheme drives together. */
+export interface PaletteChannel {
+  /** Channel id, as stored in the off-list. */
+  id: string
+  /** Chinese copy for the toggle. */
+  zh: string
+  /** English copy for the toggle. */
+  en: string
+  /** Host tokens the channel owns. */
+  tokens: readonly string[]
+}
+
+/**
+ * The channels a colour scheme drives, in panel order.
+ *
+ * A scheme used to be all-or-nothing: switching 强调色 off meant leaving the
+ * whole scheme. Each channel can now be handed back independently, and turning
+ * one off hands its tokens to whatever was set by hand (the base override map
+ * or the host) rather than clearing them.
+ */
+export const PALETTE_CHANNELS: readonly PaletteChannel[] = [
+  { id: 'ink', zh: '正文墨色', en: 'Body ink', tokens: ['--dsw-alias-label-primary'] },
+  { id: 'inkSecondary', zh: '次级墨色', en: 'Secondary ink', tokens: ['--dsw-alias-label-secondary'] },
+  { id: 'inkTertiary', zh: '说明墨色', en: 'Muted ink', tokens: ['--dsw-alias-label-tertiary', '--dsw-alias-label-caption'] },
+  { id: 'link', zh: '链接', en: 'Links', tokens: ['--dsw-alias-link'] },
+  { id: 'accent', zh: '强调色', en: 'Accent', tokens: ['--dsw-alias-label-primary-bluish', '--dsw-specific-sidebar-nav-item-active-accent', '--dsw-alias-markdown-tag'] },
+  { id: 'wash', zh: '选中与代码底色', en: 'Selection and code wash', tokens: ['--dsw-specific-sidebar-nav-item-active', '--dsw-alias-markdown-inline-code'] },
+]
+
+export function paletteTokens(palette: TextPalette, off: readonly string[] = []): Record<string, { light: string, dark: string }> {
   if (palette.id === 'theme') return {}
-  return {
+  const map: Record<string, { light: string, dark: string }> = {
     '--dsw-alias-label-primary': { light: palette.light.primary, dark: palette.dark.primary },
     '--dsw-alias-label-secondary': { light: palette.light.primary, dark: palette.dark.primary },
     '--dsw-alias-label-tertiary': { light: schemeHint(palette, false), dark: schemeHint(palette, true) },
@@ -438,9 +467,15 @@ export function paletteTokens(palette: TextPalette): Record<string, { light: str
       light: `color-mix(in srgb, ${palette.light.accent} 14%, transparent)`,
       dark: `color-mix(in srgb, ${palette.dark.accent} 18%, transparent)`,
     },
-    // --dsw-alias-brand-primary is STILL deliberately NOT overridden. It is the
-    // product's accent (buttons, and the sidebar's group headings), so tinting
-    // it re-coloured chrome that must stay on-brand — the sidebar "工作区"
-    // heading was the visible casualty.
   }
+  for (const channel of PALETTE_CHANNELS) {
+    if (!off.includes(channel.id)) continue
+    for (const token of channel.tokens) delete map[token]
+  }
+  return map
 }
+
+/* --dsw-alias-brand-primary is STILL deliberately NOT overridden: it is the
+   product's accent (buttons, and the sidebar's group headings), so tinting it
+   re-coloured chrome that must stay on-brand - the sidebar group heading was
+   the visible casualty. */

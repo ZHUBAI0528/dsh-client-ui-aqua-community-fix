@@ -101,6 +101,8 @@ export interface AquaRowState {
   weightHeading: number
   /** Text-colour palette id. */
   palette: string
+  /** Channels of the scheme that are switched off. */
+  paletteOff: string
   /** Appearance preference (mirror of 设置 → 外观). */
   preference: 'light' | 'dark' | 'system'
   /** Region weights: 0 = follow the global body/heading knob. */
@@ -206,6 +208,8 @@ export interface AquaSettingsPayload {
   weightBody: number
   weightHeading: number
   palette: string
+  /** Channels of the scheme that are switched off. */
+  paletteOff: string
   preference: 'light' | 'dark' | 'system'
   /** Region weights: 0 = follow the global body/heading knob. */
   weightBodySidebar: number
@@ -304,6 +308,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       weightBody: 400,
       weightHeading: 600,
       palette: 'ink',
+      paletteOff: '',
       preference: 'system',
       weightBodySidebar: 0,
       weightHeadingSidebar: 0,
@@ -387,6 +392,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.weightBody = next.weightBody
         d.weightHeading = next.weightHeading
         d.palette = next.palette
+        d.paletteOff = next.paletteOff
         d.preference = next.preference
         d.weightBodySidebar = next.weightBodySidebar
         d.weightHeadingSidebar = next.weightHeadingSidebar
