@@ -215,16 +215,27 @@
    page, and re-listing host class hashes (which change every release) would go
    stale after the next update.
 
-   So the four surface tokens are rewritten ON THE COLUMN instead: every
-   descendant that asks for a surface resolves to glass, including pages that do
-   not exist yet. Scoped to the menu-page state, so a conversation keeps its own
-   tokens untouched — and `--dsw-alias-bg-overlay` (the modal scrim) is
-   deliberately NOT touched, or the dialogs would lose their dimmer. */
+   Also covered (same reasoning, found on real plugin pages): the platform
+   chip fill `--dsw-alias-bg-module-platform` and the multi-select / menu
+   plates, plus the plugin custom properties that snapshot a layer token on
+   `body` (`--mcp-bg-1/2/3` in dsh-armory, `--lc-subpanel-bg` / `--lc-control-track`
+   in dsh-context). A variable declared on `body` resolves there and inherits
+   the FROZEN opaque value, so the column rewrite could never reach it;
+   re-pointing them at the scoped layer tokens here fixes those pages without
+   touching the plugins. */
 [data-dsh-aqua]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol']) {
   --dsw-alias-bg-base: transparent;
   --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
   --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
   --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
+  --dsw-alias-bg-module-platform: rgb(255 255 255 / 30%);
+  --dsw-alias-bg-multi-select: rgb(255 255 255 / 36%);
+  --dsw-specific-menu: rgb(255 255 255 / 40%);
+  --mcp-bg-1: var(--dsw-alias-bg-layer-1);
+  --mcp-bg-2: var(--dsw-alias-bg-layer-2);
+  --mcp-bg-3: var(--dsw-alias-bg-layer-3);
+  --lc-subpanel-bg: var(--dsw-alias-bg-layer-1);
+  --lc-control-track: var(--dsw-alias-bg-layer-2);
 }
 
 [data-dsh-aqua] body[data-ds-dark-theme]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol']) {
@@ -232,6 +243,14 @@
   --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
   --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
   --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
+  --dsw-alias-bg-module-platform: rgb(31 37 47 / 50%);
+  --dsw-alias-bg-multi-select: rgb(31 37 47 / 56%);
+  --dsw-specific-menu: rgb(24 34 50 / 64%);
+  --mcp-bg-1: var(--dsw-alias-bg-layer-1);
+  --mcp-bg-2: var(--dsw-alias-bg-layer-2);
+  --mcp-bg-3: var(--dsw-alias-bg-layer-3);
+  --lc-subpanel-bg: var(--dsw-alias-bg-layer-1);
+  --lc-control-track: var(--dsw-alias-bg-layer-2);
 }
 
 /* ---------- Plugin page top bar: the sticky strip needs a sheet of its own ----------
@@ -1456,6 +1475,41 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
     calc(46% + 22% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)),
     transparent);
   box-shadow: var(--dsh-aqua-rim), 0 28px 64px rgba(0, 4, 10, 0.55);
+}
+
+/* Settings pages opened inside the dialog: the same surface-token rewrite as
+   the menu pages, scoped to the settings dialog. Its inner sections/cards ask
+   for the layer / module tokens and would otherwise paint the opaque global
+   palette on top of the glass sheet. The frozen-on-body plugin variables are
+   re-pointed for the plugin settings sections rendered inside the dialog. */
+[data-dsh-aqua] body [role='dialog'][data-shortcut-modal='settings'] {
+  --dsw-alias-bg-base: transparent;
+  --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
+  --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
+  --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
+  --dsw-alias-bg-module-platform: rgb(255 255 255 / 30%);
+  --dsw-alias-bg-multi-select: rgb(255 255 255 / 36%);
+  --dsw-specific-menu: rgb(255 255 255 / 40%);
+  --mcp-bg-1: var(--dsw-alias-bg-layer-1);
+  --mcp-bg-2: var(--dsw-alias-bg-layer-2);
+  --mcp-bg-3: var(--dsw-alias-bg-layer-3);
+  --lc-subpanel-bg: var(--dsw-alias-bg-layer-1);
+  --lc-control-track: var(--dsw-alias-bg-layer-2);
+}
+
+[data-dsh-aqua] body[data-ds-dark-theme] [role='dialog'][data-shortcut-modal='settings'] {
+  --dsw-alias-bg-base: transparent;
+  --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
+  --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
+  --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
+  --dsw-alias-bg-module-platform: rgb(31 37 47 / 50%);
+  --dsw-alias-bg-multi-select: rgb(31 37 47 / 56%);
+  --dsw-specific-menu: rgb(24 34 50 / 64%);
+  --mcp-bg-1: var(--dsw-alias-bg-layer-1);
+  --mcp-bg-2: var(--dsw-alias-bg-layer-2);
+  --mcp-bg-3: var(--dsw-alias-bg-layer-3);
+  --lc-subpanel-bg: var(--dsw-alias-bg-layer-1);
+  --lc-control-track: var(--dsw-alias-bg-layer-2);
 }
 
 /* 设置页 opens from the left menu, and its blur used to ride 菜单页模糊度
