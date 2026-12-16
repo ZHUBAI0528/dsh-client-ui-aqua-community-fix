@@ -1070,6 +1070,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             onChange={setPalette}
           />
           <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetPalette} />
+        </div>
         <div className={css.miniTitle}>{t('aqua.paletteChannels')}</div>
         {PALETTE_CHANNELS.map(channel => {
           const on = !paletteChannelsOff.includes(channel.id)
@@ -1089,7 +1090,6 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           )
         })}
         <div className={css.knobHint}>{t('aqua.paletteChannelsHint')}</div>
-        </div>
         <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.textColorHint')}</div>
 
         {/* 会话字体颜色：纯色方案，跟「说明性文字颜色」同一套交互 */}
