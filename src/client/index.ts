@@ -101,6 +101,8 @@ export function apply(ctx: ClientContext): void {
       scopeCodeWeight: s.scopeCodeWeight,
       scopeTerminalInk: s.scopeTerminalInk,
       scopeTerminalWeight: s.scopeTerminalWeight,
+      captionInk: s.captionInk,
+      captionOpacity: s.captionOpacity,
       fontSizeText: s.fontSizeText,
       fontSizeCode: s.fontSizeCode,
       fontSizeTerminal: s.fontSizeTerminal,
@@ -326,6 +328,14 @@ export function apply(ctx: ClientContext): void {
       },
       setScopeTerminalWeight: (value) => {
         layer.setScopeTerminalWeight(value)
+        sync()
+      },
+      setCaptionInk: (id) => {
+        layer.setCaptionInk(id)
+        sync()
+      },
+      setCaptionOpacity: (value) => {
+        layer.setCaptionOpacity(value)
         sync()
       },
       setFontSizeRole: (role, px) => {
