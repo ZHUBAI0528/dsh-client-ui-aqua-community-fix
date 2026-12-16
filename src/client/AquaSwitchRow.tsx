@@ -1,17 +1,15 @@
 /**
- * The one-line master switch for 设置 → 通用 → 外观.
+ * The master switch for 设置 → 通用 (the host's own additive list slot, the same
+ * one its language and appearance rows register into).
  *
- * The plugin's own page lives in the left sidebar, which means the switch used to
- * be reachable only by first finding that icon. The host exposes a legacy
- * additive list slot (`settings.general.item` — the same one its own language and
- * appearance rows use) so the toggle can sit next to them.
- *
- * It reads the same panel store as the page and writes through the same injected
- * setter, so both surfaces are one state.
+ * The row borrows the host list's shape — full width, label left, control right —
+ * so it reads as one of the neighbouring items instead of a panel widget: see
+ * AquaGeneralRow.module.css. It reads the same panel store as the sidebar page and
+ * writes through the same injected setter, so both surfaces share one state.
  */
 import { IconCheckOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AquaPanelPageComponentProps } from './AquaPanelPage.tsx'
-import css from './AquaAppearanceRow.module.css'
+import css from './AquaGeneralRow.module.css'
 
 /**
  * Render the master switch row.
@@ -22,7 +20,7 @@ export function AquaSwitchRow({ t, useStore, setEnabled }: AquaPanelPageComponen
   const enabled = useStore(state => state.enabled)
   return (
     <div className={css.row}>
-      <span className={css.rowLabel}>{t('aqua.generalRow')}</span>
+      <span className={css.label}>{t('aqua.generalRow')}</span>
       <button
         type="button"
         className={enabled ? css.toggleOn : css.toggle}
