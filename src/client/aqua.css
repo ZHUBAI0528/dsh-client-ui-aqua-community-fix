@@ -222,15 +222,21 @@
    in dsh-context). A variable declared on `body` resolves there and inherits
    the FROZEN opaque value, so the column rewrite could never reach it;
    re-pointing them at the scoped layer tokens here fixes those pages without
-   touching the plugins. */
+   touching the plugins.
+
+   The fills ride the SAME knobs as every other pane: base tone × frost (with
+   the glass-brightness lift) — at 磨砂度 0 they resolve to transparent exactly
+   like --dsh-aqua-glass-card-*, and 玻璃亮度 raises them with the rest of the
+   theme. Percentages mirror the card recipe (42% card -> 26/30/36/40/46%
+   nested steps; dark uses the slightly denser 44/50/56/64/68% steps). */
 [data-dsh-aqua]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol']) {
   --dsw-alias-bg-base: transparent;
-  --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
-  --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
-  --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
-  --dsw-alias-bg-module-platform: rgb(255 255 255 / 30%);
-  --dsw-alias-bg-multi-select: rgb(255 255 255 / 36%);
-  --dsw-specific-menu: rgb(255 255 255 / 40%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(26% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(36% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(46% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-module-platform: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(30% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-multi-select: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(36% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-specific-menu: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(40% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
   --mcp-bg-1: var(--dsw-alias-bg-layer-1);
   --mcp-bg-2: var(--dsw-alias-bg-layer-2);
   --mcp-bg-3: var(--dsw-alias-bg-layer-3);
@@ -240,12 +246,12 @@
 
 [data-dsh-aqua] body[data-ds-dark-theme]:has([class*='sidebarCol'] [aria-current='page']) :is([data-dsh-center], [class*='centerCol']) {
   --dsw-alias-bg-base: transparent;
-  --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
-  --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
-  --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
-  --dsw-alias-bg-module-platform: rgb(31 37 47 / 50%);
-  --dsw-alias-bg-multi-select: rgb(31 37 47 / 56%);
-  --dsw-specific-menu: rgb(24 34 50 / 64%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(44% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(68% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-module-platform: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(50% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-multi-select: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-specific-menu: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(64% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
   --mcp-bg-1: var(--dsw-alias-bg-layer-1);
   --mcp-bg-2: var(--dsw-alias-bg-layer-2);
   --mcp-bg-3: var(--dsw-alias-bg-layer-3);
@@ -1340,16 +1346,16 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    draws that edge now. */
 [data-dsh-float] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-pane] {
   --dsw-alias-bg-base: transparent;
-  --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
-  --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
-  --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(26% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(36% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(46% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
   border-left-color: transparent;
 }
 
 [data-dsh-float] body[data-ds-dark-theme] [data-sidebar-right-panel='push'][data-sidebar-right-open] [data-dockkit-pane] {
-  --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
-  --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
-  --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(44% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(68% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
 }
 
 /* ---------- Trajectory view: a glass panel aligned with the header card's
@@ -1484,12 +1490,12 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    re-pointed for the plugin settings sections rendered inside the dialog. */
 [data-dsh-aqua] body [role='dialog'][data-shortcut-modal='settings'] {
   --dsw-alias-bg-base: transparent;
-  --dsw-alias-bg-layer-1: rgb(255 255 255 / 26%);
-  --dsw-alias-bg-layer-2: rgb(255 255 255 / 36%);
-  --dsw-alias-bg-layer-3: rgb(255 255 255 / 46%);
-  --dsw-alias-bg-module-platform: rgb(255 255 255 / 30%);
-  --dsw-alias-bg-multi-select: rgb(255 255 255 / 36%);
-  --dsw-specific-menu: rgb(255 255 255 / 40%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(26% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(36% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(46% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-module-platform: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(30% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-multi-select: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(36% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-specific-menu: color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(40% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
   --mcp-bg-1: var(--dsw-alias-bg-layer-1);
   --mcp-bg-2: var(--dsw-alias-bg-layer-2);
   --mcp-bg-3: var(--dsw-alias-bg-layer-3);
@@ -1499,12 +1505,12 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 
 [data-dsh-aqua] body[data-ds-dark-theme] [role='dialog'][data-shortcut-modal='settings'] {
   --dsw-alias-bg-base: transparent;
-  --dsw-alias-bg-layer-1: rgb(31 37 47 / 44%);
-  --dsw-alias-bg-layer-2: rgb(31 37 47 / 56%);
-  --dsw-alias-bg-layer-3: rgb(31 37 47 / 68%);
-  --dsw-alias-bg-module-platform: rgb(31 37 47 / 50%);
-  --dsw-alias-bg-multi-select: rgb(31 37 47 / 56%);
-  --dsw-specific-menu: rgb(24 34 50 / 64%);
+  --dsw-alias-bg-layer-1: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(44% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-2: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-layer-3: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(68% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-module-platform: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(50% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-alias-bg-multi-select: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
+  --dsw-specific-menu: color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(64% * var(--dsh-aqua-frost, 1) + var(--dsh-aqua-glass-lift, 0%)), transparent);
   --mcp-bg-1: var(--dsw-alias-bg-layer-1);
   --mcp-bg-2: var(--dsw-alias-bg-layer-2);
   --mcp-bg-3: var(--dsw-alias-bg-layer-3);
@@ -1640,7 +1646,7 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    composer text read straight through its rows. */
 [data-dsh-float] [role='menu'] {
   background: var(--dsh-aqua-glass-menu-light);
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) + 4px)) saturate(1.05);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
 }
 
 /* The menu's OUTER surface is the panel that carries the padding, the
@@ -1660,7 +1666,7 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   box-shadow:
     var(--dsh-aqua-rim),
     0 14px 38px rgba(19, 45, 83, 0.18);
-  backdrop-filter: blur(calc(var(--dsh-aqua-blur, 14px) + 4px)) saturate(1.05);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
 }
 
 [data-dsh-float] body[data-ds-dark-theme] [class*='menu']:has(> [role='menu']),
@@ -1686,6 +1692,42 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
    muddy and the blur scrambled its fixed-position layout. */
 [data-dsh-float] body[data-ds-dark-theme] [role='menu'] {
   background: var(--dsh-aqua-glass-menu-dark);
+}
+
+/* ---------- MenuSurface material: the host's `Menu` primitive paints its
+   surface in TWO layers — the `[data-menu-material]` container (role=menu /
+   wrapper) AND an inner `.material` child that fills `--dsw-menu-surface-fill`
+   and blurs `--dsw-menu-backdrop-filter`. Our glass lived on the container,
+   while the inner child laid a 72% dark slab over it: menus read as solid
+   boxes and the 菜单不透明度 knob (which drives the container's glass) could
+   not show through. Same story for every portaled menu: the sidebar
+   更多插件 menu, the account menu, the composer trigger menus and the model
+   settings menu — all share this primitive.
+
+   Neutralise the inner child's two tokens and paint the ONE glass layer on
+   the container, so every menu follows 菜单不透明度 / 玻璃模糊 / 玻璃亮度
+   like the panes. */
+[data-dsh-aqua] [data-menu-material] {
+  --dsw-menu-surface-fill: transparent;
+  --dsw-menu-backdrop-filter: none;
+}
+
+[data-dsh-float] [data-menu-material][data-menu-material='translucent'] {
+  background: var(--dsh-aqua-glass-menu-light);
+  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
+  border: 1px solid rgba(19, 45, 83, 0.16);
+  border-radius: 14px;
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 14px 38px rgba(19, 45, 83, 0.18);
+}
+
+[data-dsh-float] body[data-ds-dark-theme] [data-menu-material][data-menu-material='translucent'] {
+  background: var(--dsh-aqua-glass-menu-dark);
+  border-color: rgba(148, 180, 220, 0.2);
+  box-shadow:
+    var(--dsh-aqua-rim),
+    0 14px 38px rgba(2, 6, 14, 0.45);
 }
 
 /* ---------- Page edge fades: 5px gradient blur bands pinned to the top and
