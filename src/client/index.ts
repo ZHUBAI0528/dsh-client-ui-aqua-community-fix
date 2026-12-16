@@ -11,6 +11,7 @@
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import { AquaPanelPage, type AquaPanelPageInjected } from './AquaPanelPage.tsx'
 import { AquaPanelIcon } from './AquaPanelIcon.tsx'
+import { AquaSwitchRow } from './AquaSwitchRow.tsx'
 import { aquaPanelStore, type AquaPanelActions, type AquaSettingsPayload } from './settings-store.ts'
 import { en, NS, zh } from './locales.ts'
 import { AquaLayer } from './theme-layer.ts'
@@ -455,6 +456,24 @@ export function apply(ctx: ClientContext): void {
   // The glass panel lives in the LEFT SIDEBAR: a panel icon in the panel
   // list, and the panel page itself in the `main` slot under the same key.
   // Clicking the icon swaps the main column to the glass controls.
+  // 设置 → 通用 → 外观: the host's own additive list slot, the same one its
+  // language and appearance rows register into, so the master switch is
+  // reachable without hunting for the sidebar icon.
+  // The slot name sits outside the union this plugin compiles against (the 0.2.x
+  // contract predates it); the running host registers its own language and
+  // appearance rows into it, so only the name needs the cast.
+  const GENERAL_ROW_SLOT = 'settings.general.item' as unknown as 'root'
+  ctx.slots.inject(GENERAL_ROW_SLOT, () => ctx.slots.register({
+    name: GENERAL_ROW_SLOT,
+    id: PANEL_ID,
+    order: 30,
+    store: aquaPanelStore,
+    locale: NS,
+    inject: panelInjected as unknown as () => AquaPanelPageInjected,
+    // The options shape is the same one the page registration uses; only the slot
+    // NAME is outside this build's union, so the whole descriptor is asserted.
+  } as never, AquaSwitchRow))
+
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist',
     id: PANEL_ID,

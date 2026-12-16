@@ -7,6 +7,7 @@ export const NS = 'settings.aqua'
 export const zh = {
   'tab': '玻璃主题',
   'aqua.title': '玻璃主题',
+  'aqua.generalRow': '玻璃主题',
   'aqua.description': '全局玻璃质感，模糊度、磨砂度、透明度、背景与颜色都可自由调节',
   'aqua.enable': '开启',
   'aqua.disable': '关闭',
@@ -193,6 +194,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 export const en = {
   'tab': 'Glass theme',
   'aqua.title': 'Glass theme',
+  'aqua.generalRow': 'Glass theme',
   'aqua.description': 'Global glassmorphism — blur, frost, surface opacity, backdrop, and color all adjustable',
   'aqua.enable': 'On',
   'aqua.disable': 'Off',
