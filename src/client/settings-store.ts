@@ -89,6 +89,14 @@ export interface AquaRowState {
   fontCode: string
   /** Terminal font stack ('' = follow the host). */
   fontTerminal: string
+  /** Code-block ink preset ('' = follow the text colour). */
+  scopeCodeInk: string
+  /** Code-block weight (0 = follow the host). */
+  scopeCodeWeight: number
+  /** Terminal ink preset ('' = follow the host). */
+  scopeTerminalInk: string
+  /** Terminal weight (0 = follow the host). */
+  scopeTerminalWeight: number
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -205,6 +213,14 @@ export interface AquaSettingsPayload {
   fontCode: string
   /** Terminal font stack ('' = follow the host). */
   fontTerminal: string
+  /** Code-block ink preset ('' = follow the text colour). */
+  scopeCodeInk: string
+  /** Code-block weight (0 = follow the host). */
+  scopeCodeWeight: number
+  /** Terminal ink preset ('' = follow the host). */
+  scopeTerminalInk: string
+  /** Terminal weight (0 = follow the host). */
+  scopeTerminalWeight: number
   fontSizeText: number
   fontSizeCode: number
   fontSizeTerminal: number
@@ -306,6 +322,10 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       fontText: '',
       fontCode: '',
       fontTerminal: '',
+      scopeCodeInk: '',
+      scopeCodeWeight: 0,
+      scopeTerminalInk: '',
+      scopeTerminalWeight: 0,
       fontSizeText: 14,
       fontSizeCode: 11,
       fontSizeTerminal: 13,
@@ -391,6 +411,10 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.fontText = next.fontText
         d.fontCode = next.fontCode
         d.fontTerminal = next.fontTerminal
+        d.scopeCodeInk = next.scopeCodeInk
+        d.scopeCodeWeight = next.scopeCodeWeight
+        d.scopeTerminalInk = next.scopeTerminalInk
+        d.scopeTerminalWeight = next.scopeTerminalWeight
         d.fontSizeText = next.fontSizeText
         d.fontSizeCode = next.fontSizeCode
         d.fontSizeTerminal = next.fontSizeTerminal

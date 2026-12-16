@@ -429,6 +429,14 @@ export interface AquaSettings {
   fontCode: string
   /** Terminal font stack ('' = follow the host's terminal family). */
   fontTerminal: string
+  /** Code-block ink preset ('' = follow the text colour). */
+  scopeCodeInk: string
+  /** Code-block weight (0 = follow the host). */
+  scopeCodeWeight: number
+  /** Terminal ink preset ('' = follow the host). */
+  scopeTerminalInk: string
+  /** Terminal weight (0 = follow the host). */
+  scopeTerminalWeight: number
   /** Conversation font size, px (host range 10-22). */
   fontSizeText: number
   /** Code-block font size, px (host range 10-16). */
@@ -541,6 +549,10 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   fontText: '',
   fontCode: '',
   fontTerminal: '',
+  scopeCodeInk: '',
+  scopeCodeWeight: 0,
+  scopeTerminalInk: '',
+  scopeTerminalWeight: 0,
   fontSizeText: FONT_SIZE_SPECS.text.default,
   fontSizeCode: FONT_SIZE_SPECS.code.default,
   fontSizeTerminal: FONT_SIZE_SPECS.terminal.default,
@@ -604,6 +616,8 @@ const NUMERIC_KEYS = {
   videoBrightness: 'dsh.ui-aqua.videoBrightness',
   meshDensity: 'dsh.ui-aqua.meshDensity',
   meshScale: 'dsh.ui-aqua.meshScale',
+  scopeCodeWeight: 'dsh.ui-aqua.scopeCodeWeight',
+  scopeTerminalWeight: 'dsh.ui-aqua.scopeTerminalWeight',
   whaleSize: 'dsh.ui-aqua.whaleSize',
   whaleOpacity: 'dsh.ui-aqua.whaleOpacity',
   crittersDensity: 'dsh.ui-aqua.crittersDensity',
@@ -669,6 +683,8 @@ const STRING_KEYS = {
   fontCode: 'dsh.ui-aqua.fontCode',
   fontTerminal: 'dsh.ui-aqua.fontTerminal',
   meshInk: 'dsh.ui-aqua.meshInk',
+  scopeCodeInk: 'dsh.ui-aqua.scopeCodeInk',
+  scopeTerminalInk: 'dsh.ui-aqua.scopeTerminalInk',
   whaleInk: 'dsh.ui-aqua.whaleInk',
   critterInk: 'dsh.ui-aqua.critterInk',
   hintColor: 'dsh.ui-aqua.hintColor',
@@ -730,6 +746,7 @@ function clampSetting(key: NumericKey, value: number): number {
     : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
       || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity' ? 100
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 140
+    : key === 'scopeCodeWeight' || key === 'scopeTerminalWeight' ? 800
     : key === 'lineHeight' ? 2.5
     : key === 'blurChat' || key === 'blurPages' ? 40
     : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 100
@@ -1352,6 +1369,8 @@ export class AquaLayer {
       bgBrightnessVideoDark: readSetting('bgBrightnessVideoDark'),
       meshDensity: readSetting('meshDensity'),
       meshScale: readSetting('meshScale'),
+      scopeCodeWeight: readSetting('scopeCodeWeight'),
+      scopeTerminalWeight: readSetting('scopeTerminalWeight'),
       whaleSize: readSetting('whaleSize'),
       whaleOpacity: readSetting('whaleOpacity'),
       crittersDensity: readSetting('crittersDensity'),
@@ -1378,6 +1397,8 @@ export class AquaLayer {
       fontCode: readStringSetting('fontCode'),
       fontTerminal: readStringSetting('fontTerminal'),
       meshInk: readStringSetting('meshInk'),
+      scopeCodeInk: readStringSetting('scopeCodeInk'),
+      scopeTerminalInk: readStringSetting('scopeTerminalInk'),
       whaleInk: readStringSetting('whaleInk'),
       critterInk: readStringSetting('critterInk'),
       hintColor: readStringSetting('hintColor'),
@@ -1717,6 +1738,40 @@ export class AquaLayer {
     this.settings.critterInk = id
     writeStringSetting('critterInk', id)
     if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the code-block ink preset ('' = follow the text colour). */
+  setScopeCodeInk(id: string): void {
+    if (id === this.settings.scopeCodeInk) return
+    this.settings.scopeCodeInk = id
+    writeStringSetting('scopeCodeInk', id)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Set the code-block weight (0 = follow the host). */
+  setScopeCodeWeight(value: number): void {
+    const next = clampSetting('scopeCodeWeight', value)
+    if (next === this.settings.scopeCodeWeight) return
+    this.settings.scopeCodeWeight = next
+    writeSetting('scopeCodeWeight', next)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Set the terminal ink preset ('' = follow the host). */
+  setScopeTerminalInk(id: string): void {
+    if (id === this.settings.scopeTerminalInk) return
+    this.settings.scopeTerminalInk = id
+    writeStringSetting('scopeTerminalInk', id)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Set the terminal weight (0 = follow the host). */
+  setScopeTerminalWeight(value: number): void {
+    const next = clampSetting('scopeTerminalWeight', value)
+    if (next === this.settings.scopeTerminalWeight) return
+    this.settings.scopeTerminalWeight = next
+    writeSetting('scopeTerminalWeight', next)
+    if (this.enabled) this.scheduleApply()
   }
 
   /** Set the wallpaper text halo (readability aid, wallpaper states only). */
@@ -2616,6 +2671,20 @@ export class AquaLayer {
     } else {
       style.removeProperty('--dsh-aqua-text-halo')
     }
+    // 作用域: code blocks and the terminal pane get their own ink and weight.
+    // Both hooks are the host's own (`data-code-wrap`, `.xterm`); the ink can
+    // only reach the DEFAULT foreground — shiki's inline colours and xterm's
+    // ANSI classes keep their own paints.
+    const scopeCodeInk = hintColorValue(this.settings.scopeCodeInk, this.dark)
+    if (scopeCodeInk) style.setProperty('--dsh-aqua-scope-code-ink', scopeCodeInk)
+    else style.removeProperty('--dsh-aqua-scope-code-ink')
+    const scopeTerminalInk = hintColorValue(this.settings.scopeTerminalInk, this.dark)
+    if (scopeTerminalInk) style.setProperty('--dsh-aqua-scope-terminal-ink', scopeTerminalInk)
+    else style.removeProperty('--dsh-aqua-scope-terminal-ink')
+    if (this.settings.scopeCodeWeight === 0) style.removeProperty('--dsh-aqua-scope-code-weight')
+    else style.setProperty('--dsh-aqua-scope-code-weight', String(this.settings.scopeCodeWeight))
+    if (this.settings.scopeTerminalWeight === 0) style.removeProperty('--dsh-aqua-scope-terminal-weight')
+    else style.setProperty('--dsh-aqua-scope-terminal-weight', String(this.settings.scopeTerminalWeight))
     const img = document.querySelector<HTMLImageElement>('[data-dsh-aqua-wallpaper-img]')
     if (img !== null) {
       if (isImage) {

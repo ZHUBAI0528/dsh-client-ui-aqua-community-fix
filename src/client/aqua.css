@@ -2091,3 +2091,20 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
 [data-dsh-aqua] {
   scrollbar-color: color-mix(in srgb, var(--dsw-alias-label-tertiary) 45%, transparent) transparent;
 }
+
+/* ------------------------------------------------------------- scoped text
+   Code blocks and the terminal pane are their own reading surfaces, so each gets
+   its own ink and weight. Both hooks are the host's own: `data-code-wrap` on the
+   code card and `.xterm` on the terminal pane (the client renders xterm as DOM,
+   not canvas). The ink only reaches the DEFAULT foreground — shiki's inline
+   colours and the terminal's ANSI classes carry their own paints — which is what
+   the panel copy says rather than promising a full recolour. */
+[data-dsh-aqua] [data-code-wrap] {
+  color: var(--dsh-aqua-scope-code-ink, inherit);
+  font-weight: var(--dsh-aqua-scope-code-weight, inherit);
+}
+
+[data-dsh-aqua] .xterm {
+  color: var(--dsh-aqua-scope-terminal-ink, inherit);
+  font-weight: var(--dsh-aqua-scope-terminal-weight, inherit);
+}

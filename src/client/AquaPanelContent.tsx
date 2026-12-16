@@ -336,6 +336,14 @@ export interface AquaPanelContentInjected {
   setFontCode: (stack: string) => void
   /** Pick the terminal font. */
   setFontTerminal: (stack: string) => void
+  /** Code-block ink preset ('' = follow). */
+  setScopeCodeInk: (id: string) => void
+  /** Code-block weight (0 = follow). */
+  setScopeCodeWeight: (value: number) => void
+  /** Terminal ink preset ('' = follow). */
+  setScopeTerminalInk: (id: string) => void
+  /** Terminal weight (0 = follow). */
+  setScopeTerminalWeight: (value: number) => void
   setFontSizeRole: (role: FontRole, px: number) => void
   setLineHeight: (value: number) => void
   setWeightBody: (value: number) => void
@@ -411,7 +419,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
     setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
-    setFontText, setFontCode, setFontTerminal, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
+    setFontText, setFontCode, setFontTerminal, setScopeCodeInk, setScopeCodeWeight, setScopeTerminalInk, setScopeTerminalWeight, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
@@ -461,6 +469,10 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const fontText = useStore(s => s.fontText)
   const fontCode = useStore(s => s.fontCode)
   const fontTerminal = useStore(s => s.fontTerminal)
+  const scopeCodeInk = useStore(s => s.scopeCodeInk)
+  const scopeCodeWeight = useStore(s => s.scopeCodeWeight)
+  const scopeTerminalInk = useStore(s => s.scopeTerminalInk)
+  const scopeTerminalWeight = useStore(s => s.scopeTerminalWeight)
   const fontSizeText = useStore(s => s.fontSizeText)
   const fontSizeCode = useStore(s => s.fontSizeCode)
   const fontSizeTerminal = useStore(s => s.fontSizeTerminal)
@@ -931,6 +943,39 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           />
         </div>
         <div className={css.knobHint}>{t('aqua.fontTerminalHint')}</div>
+
+        <div className={css.miniTitle}>{t('aqua.scopeGroup')}</div>
+        <div className={css.fieldRow}>
+          <span className={css.rowLabel}>{t('aqua.scopeCodeInk')}</span>
+          <ColorDots
+            label={t('aqua.scopeCodeInk')}
+            value={scopeCodeInk}
+            options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+            onChange={setScopeCodeInk}
+          />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeCodeInk('') }} />
+        </div>
+        <div className={css.fieldRow}>
+          <span className={css.rowLabel}>{t('aqua.scopeCodeWeight')}</span>
+          <WeightSelect label={t('aqua.scopeCodeWeight')} value={scopeCodeWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeCodeWeight} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeCodeWeight(0) }} />
+        </div>
+        <div className={css.fieldRow}>
+          <span className={css.rowLabel}>{t('aqua.scopeTerminalInk')}</span>
+          <ColorDots
+            label={t('aqua.scopeTerminalInk')}
+            value={scopeTerminalInk}
+            options={HINT_COLORS.map(item => ({ id: item.id, label: optionLabel(item), color: item.id === '' ? '' : (dark ? item.dark : item.light) }))}
+            onChange={setScopeTerminalInk}
+          />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeTerminalInk('') }} />
+        </div>
+        <div className={css.fieldRow}>
+          <span className={css.rowLabel}>{t('aqua.scopeTerminalWeight')}</span>
+          <WeightSelect label={t('aqua.scopeTerminalWeight')} value={scopeTerminalWeight} followLabel={t('aqua.weightFollow')} onChange={setScopeTerminalWeight} />
+          <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setScopeTerminalWeight(0) }} />
+        </div>
+        <div className={css.knobHint}>{t('aqua.scopeInkHint')}</div>
 
         {/* 字号 */}
         <div className={css.miniTitle}>{t('aqua.fontSizeText')} / {t('aqua.fontSizeCode')} / {t('aqua.fontSizeTerminal')}</div>

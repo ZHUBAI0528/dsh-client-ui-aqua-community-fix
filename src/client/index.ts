@@ -97,6 +97,10 @@ export function apply(ctx: ClientContext): void {
       fontText: s.fontText,
       fontCode: s.fontCode,
       fontTerminal: s.fontTerminal,
+      scopeCodeInk: s.scopeCodeInk,
+      scopeCodeWeight: s.scopeCodeWeight,
+      scopeTerminalInk: s.scopeTerminalInk,
+      scopeTerminalWeight: s.scopeTerminalWeight,
       fontSizeText: s.fontSizeText,
       fontSizeCode: s.fontSizeCode,
       fontSizeTerminal: s.fontSizeTerminal,
@@ -306,6 +310,22 @@ export function apply(ctx: ClientContext): void {
       },
       setFontTerminal: (stack) => {
         layer.setFontTerminal(stack)
+        sync()
+      },
+      setScopeCodeInk: (id) => {
+        layer.setScopeCodeInk(id)
+        sync()
+      },
+      setScopeCodeWeight: (value) => {
+        layer.setScopeCodeWeight(value)
+        sync()
+      },
+      setScopeTerminalInk: (id) => {
+        layer.setScopeTerminalInk(id)
+        sync()
+      },
+      setScopeTerminalWeight: (value) => {
+        layer.setScopeTerminalWeight(value)
         sync()
       },
       setFontSizeRole: (role, px) => {
