@@ -2110,11 +2110,3 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   color: var(--dsh-aqua-scope-terminal-ink, inherit);
   font-weight: var(--dsh-aqua-scope-terminal-weight, inherit);
 }
-
-/* The fused composer slab is ONE shape: the card rounds its top corners (see the
-   `::before` rule above) and this band owns the bottom ones. Without it the band's
-   square corners read as two stray shadows at the ends of the status line — which
-   is exactly what showed up once the card fills went translucent. */
-[data-dsh-float] [data-dsh-inputbar] [class*='dock']:has(> [data-slot='conversation.composer.dock']) {
-  border-radius: 0 0 24px 24px;
-}
