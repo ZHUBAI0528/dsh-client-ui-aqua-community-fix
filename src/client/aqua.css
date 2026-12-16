@@ -830,8 +830,17 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
-  width: calc(var(--dsh-chat-content-width, 100%) + 32px);
-  max-width: 100%;
+  /* EXACTLY the card's own box. The glass layer below is `inset: 0`, so any
+     width difference between the two shows up as a square-cornered sliver of
+     glass hanging off the card's side. `chat-content + 32px` did exactly that:
+     in the wide variant the expression is absolute and matches the card's cap,
+     but in the embedded variant `--dsh-chat-content-width` resolves against the
+     frame's own width (`min(100% - 32px, 880px)`) while the card caps at
+     `min(100% - 16px, 912px)` — 16px wider than the card, i.e. an 8px square
+     corner per side. Riding the card's own variables keeps the two edges
+     together in every variant the host ships. */
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width);
   margin: 0 auto;
   padding: 4px 16px 6px;
 }

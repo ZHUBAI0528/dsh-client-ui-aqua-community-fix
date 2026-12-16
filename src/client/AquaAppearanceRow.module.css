@@ -1220,6 +1220,71 @@ body[data-ds-dark-theme] .paletteCard {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 18%);
 }
 
+/* ---------- Palette channel cards ----------
+   The six channels used to be six full-width rows with a small toggle on the
+   right, which read as a different control language sitting right under the
+   scheme grid. They are now the same card as a scheme, in the same block, so
+   the two grids share a left edge and a tab stop rhythm. */
+.channelGrid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  /* Three columns, not the scheme grid's four: six channels land in two even
+     rows with no empty cell, and each target ends up wider than a scheme card
+     so it reads as a button rather than a swatch. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+/* The on/off mark opening a channel card: a tick when the channel is applied,
+   an empty ring when it is not. The ring keeps the box the same height in both
+   states, so an off card never looks like a broken one. */
+.channelMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dsw-alias-border-l3);
+  color: transparent;
+}
+
+.channelMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.paletteCardActive .channelMark {
+  border-color: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* An off channel steps back: with two grids side by side the empty ring alone
+   was easy to mistake for a broken glyph. Hover/focus brings it back to full
+   strength so the label is never the thing that is hard to read. */
+.channelCardOff {
+  opacity: 0.7;
+}
+
+.channelCardOff:hover,
+.channelCardOff:focus-visible {
+  opacity: 1;
+}
+
+/* Two lines, not the scheme card's single ellipsised line: at three columns
+   "选中与代码底色" would otherwise render as "选中与…", which names nothing. */
+.channelName {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* ---------- Scheme tooltip (hover only) ----------
    Opens while one card is hovered or keyboard-focused and closes on leave. It
    renders ABOVE the page's z-stack but inside the card box, anchored to the

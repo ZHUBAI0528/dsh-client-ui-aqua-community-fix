@@ -1071,24 +1071,32 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           />
           <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={resetPalette} />
         </div>
-        <div className={css.miniTitle}>{t('aqua.paletteChannels')}</div>
-        {PALETTE_CHANNELS.map(channel => {
-          const on = !paletteChannelsOff.includes(channel.id)
-          return (
-            <div className={css.row} key={channel.id}>
-              <span className={css.rowLabel}>{optionLabel(channel)}</span>
-              <button
-                type="button"
-                className={on ? css.toggleOn : css.toggle}
-                aria-pressed={on}
-                onClick={() => { setPaletteChannel(channel.id, !on) }}
-              >
-                <span className={css.check}>{on && <IconCheckOutlineRegular />}</span>
-                {on ? t('aqua.enable') : t('aqua.disable')}
-              </button>
-            </div>
-          )
-        })}
+        {/* Same block as the scheme picker above — 92px label plus a grid — so
+            the two grids share a left edge instead of the channels reading as a
+            stray list of switches under the cards. */}
+        <div className={css.paletteBlock}>
+          <span className={css.knobLabel}>{t('aqua.paletteChannels')}</span>
+          <div className={css.channelGrid} role="group" aria-label={t('aqua.paletteChannels')}>
+            {PALETTE_CHANNELS.map(channel => {
+              const on = !paletteChannelsOff.includes(channel.id)
+              return (
+                <button
+                  key={channel.id}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  className={on ? `${css.paletteCard} ${css.paletteCardActive}` : `${css.paletteCard} ${css.channelCardOff}`}
+                  onClick={() => { setPaletteChannel(channel.id, !on) }}
+                >
+                  <span className={css.paletteTop}>
+                    <span className={css.channelMark} aria-hidden="true">{on && <IconCheckOutlineRegular />}</span>
+                  </span>
+                  <span className={css.channelName}>{optionLabel(channel)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
         <div className={css.knobHint}>{t('aqua.paletteChannelsHint')}</div>
         <div className={`${css.knobHint} ${css.hintAfter}`}>{t('aqua.textColorHint')}</div>
 
