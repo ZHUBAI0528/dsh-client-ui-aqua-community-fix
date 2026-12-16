@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconCheckOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
-  Collapsible, ColorDots, fileToDataUrl, FontPicker, Knob, PalettePicker, PreviewBubble, ResetButton, Segmented, TabBar, WeightSelect,
+  Collapsible, ColorDots, fileToDataUrl, FontPicker, Knob, PalettePicker, PreviewBubble, ResetButton, Segmented, TabBar, ValueSelect, WeightSelect,
   type FontPickerOption,
 } from './AquaControls.tsx'
 import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
@@ -25,6 +25,9 @@ import css from './AquaAppearanceRow.module.css'
 
 /** Font-weight stops: these sliders move in 100s, there is nothing in between. */
 const WEIGHT_TICKS = [300, 400, 500, 600, 700, 800] as const
+
+/** Selectable explanatory-text strengths (5% steps; 0 = follow the global knob). */
+const HINT_OPACITY_STEPS = [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100] as const
 
 /** How many user videos the backdrop list holds (mirrors the layer's cap). */
 const MAX_CUSTOM_VIDEOS = 3
@@ -1044,12 +1047,26 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
               {/* 该区域的说明文字：字重 / 浓度 / 颜色 */}
               <div className={css.miniTitle}>{t('aqua.regionHintGroup')}</div>
               <div className={css.fieldRow}>
-                <Knob label={t('aqua.hintWeight')} value={region.hintW} min={300} max={800} step={100} unit="" ticks={WEIGHT_TICKS} onChange={(value) => { setRegionHintNumber(region.key, 'weight', value) }} />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'weight', 400) }} />
+                <span className={css.rowLabel}>{t('aqua.hintWeight')}</span>
+                <WeightSelect
+                  label={region.label + ' ' + t('aqua.hintWeight')}
+                  value={region.hintW}
+                  followLabel={t('aqua.weightFollow')}
+                  onChange={(value) => { setRegionHintNumber(region.key, 'weight', value) }}
+                />
+                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'weight', 0) }} />
               </div>
               <div className={css.fieldRow}>
-                <Knob label={t('aqua.hintOpacity')} value={region.hintO} min={40} max={100} step={5} unit="%" onChange={(value) => { setRegionHintNumber(region.key, 'opacity', value) }} />
-                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'opacity', 92) }} />
+                <span className={css.rowLabel}>{t('aqua.hintOpacity')}</span>
+                <ValueSelect
+                  label={region.label + ' ' + t('aqua.hintOpacity')}
+                  value={region.hintO}
+                  followLabel={t('aqua.weightFollow')}
+                  options={HINT_OPACITY_STEPS}
+                  render={(value) => `${value}%`}
+                  onChange={(value) => { setRegionHintNumber(region.key, 'opacity', value) }}
+                />
+                <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setRegionHintNumber(region.key, 'opacity', 0) }} />
               </div>
               <div className={css.fieldRow}>
                 <ColorDots

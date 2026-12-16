@@ -55,25 +55,21 @@ describe('seam stamper', () => {
     expect(stamped('[class*="sidebarCol"] [class*="brand"]', 'data-dsh-wordmark')).toBe(true)
 
     // The cursor-glow panes.
-    for (const selector of ['header', '[class*="sidebarCol"]', '.h_inputbar', '[data-conversation-composer-overlay]', 'button[class*="newSession"]']) {
+    for (const selector of ['header', '[class*="sidebarCol"]', '.h_inputbar', '[data-conversation-composer-overlay]', 'button[class*="newSession"]', '[data-rightbar-col]']) {
       expect(stamped(selector, 'data-dsh-aqua-spot'), selector).toBe(true)
     }
   })
 
-  it('records the two selectors that no longer match the host', () => {
-    // Known gaps, kept here on purpose: when either starts passing, the host
-    // changed shape and the matching CSS came back to life.
-    //   - `data-dsh-details`: matched a `detailsCol` class that stock DSH never
-    //     renders; 0.3 exposes the column as `[data-rightbar-col]`.
-    //   - `data-dsh-stats`: matched a `root` class inside the dock slot; 0.3
-    //     renders the dock band as `[data-composer-dock]`.
+  it('stamps the two hooks that had gone stale', () => {
+    // Both were rewritten to match what the host actually renders:
+    //   - `data-dsh-details`: matched a `detailsCol` class stock DSH never had;
+    //     the column is `[data-rightbar-col]`.
+    //   - `data-dsh-stats`: matched a `root` class inside the dock slot, which
+    //     0.2.3 replaced with a pill row; the band is `[data-composer-dock]`.
     hostDom()
     startSeamStamper()
 
-    const gaps = {
-      'data-dsh-details': stamped('[data-rightbar-col]', 'data-dsh-details'),
-      'data-dsh-stats': stamped('[data-composer-dock]', 'data-dsh-stats'),
-    }
-    expect(gaps).toEqual({ 'data-dsh-details': false, 'data-dsh-stats': false })
+    expect(stamped('[data-rightbar-col]', 'data-dsh-details')).toBe(true)
+    expect(stamped('[data-composer-dock]', 'data-dsh-stats')).toBe(true)
   })
 })

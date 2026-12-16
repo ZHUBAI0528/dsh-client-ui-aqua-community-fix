@@ -39,14 +39,20 @@ const SEAMS: readonly Seam[] = [
   { attribute: 'data-dsh-surface', selector: 'button[class*="newSession"]' },
   // Trajectory view (the only composer-overlay view today).
   { attribute: 'data-dsh-trajectory', selector: '[data-conversation-composer-overlay]' },
-  // Details panel (topmost `root` under the details column).
-  { attribute: 'data-dsh-details', selector: '[class*="detailsCol"] [class*="root"]', first: true },
+  // Right workbench column. 0.2.2+ exposes it as `[data-rightbar-col]`; the
+  // `detailsCol` class this used to look for never existed in stock DSH, so the
+  // selector silently matched nothing and the pane kept the host's opaque
+  // background instead of showing the backdrop through it.
+  { attribute: 'data-dsh-details', selector: '[data-rightbar-col]', first: true },
   // Composer bar root: the composer card's direct parent.
   { attribute: 'data-dsh-inputbar', selector: ':has(> [data-composer-card])' },
   // Composer attach "+" button.
   { attribute: 'data-dsh-add', selector: '[data-composer-card] [class*="add"]' },
-  // Session stats line under the composer (composer.dock slot).
-  { attribute: 'data-dsh-stats', selector: '[data-slot="conversation.composer.dock"] [class*="root"]' },
+  // Composer dock band (the stats line under the composer). 0.2.3 replaced the
+  // slot's `root` component with a row of pills, so the old selector stopped
+  // matching; the band itself (`data-composer-dock`) is the stable hook, and the
+  // `> *` on the slot anchor is what keeps an EMPTY slot from counting as docked.
+  { attribute: 'data-dsh-stats', selector: '[data-composer-dock]:has(> [data-slot="conversation.composer.dock"] > *)' },
   // Spotlight / hover-tilt panes: the floating-glass surfaces the cursor
   // glow and the geometric press target. The inputbar (composer + its
   // docked stats band) is ONE spot so the fused piece tilts and glows
@@ -54,6 +60,9 @@ const SEAMS: readonly Seam[] = [
   // reads as "the glass panes", not every surface.
   { attribute: 'data-dsh-aqua-spot', selector: 'header', first: true },
   { attribute: 'data-dsh-aqua-spot', selector: '[class*="sidebarCol"]', first: true },
+  // The right workbench column joins the pane family (see the details seam
+  // above), so the cursor glow reaches it like the sidebar and the composer.
+  { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-details]', first: true },
   { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-inputbar]' },
   { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-trajectory]' },
   { attribute: 'data-dsh-aqua-spot', selector: '[data-dsh-surface]' },

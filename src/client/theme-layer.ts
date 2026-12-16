@@ -101,26 +101,30 @@ const HINT_REGIONS: ReadonlyArray<readonly [string, string]> = [
 ]
 
 /**
- * Shipped per-region explanatory values. They are deliberately NOT the global
- * defaults: a region's small copy ships at 92% strength, the global knob at 80%.
- * `resetRegion` used the global pair and therefore "reset" a region to a value
- * it never shipped with.
- */
-const REGION_HINT_DEFAULTS = { weight: 400, opacity: 92 } as const
-
-/**
- * A region explanatory value that still equals the shipped default means
- * "follow the global knob on the 字体字号 page".
+ * A region's explanatory knob at 0 is the explicit "follow the global knob on
+ * the 字体字号 page" state — the panel offers it as the first entry of its
+ * select, right next to a real value.
  *
  * The region knobs used to win outright (`!important` + a literal 400 / 92),
  * which is exactly why 说明文字粗细 and 说明文字浓度 looked dead everywhere:
  * both landed on the region variables, and those were never the global ones.
- * Comparing against the shipped value keeps the promise the panel already made
- * ("默认跟随全局") without a migration: only a value the user actually moved
- * becomes an override.
+ * The follow state then had to be DERIVED from the value ("it happens to equal
+ * the shipped pair"), so dragging a region back to 400 / 92 silently turned a
+ * custom region into a following one — the value the user had just set went on
+ * moving with the global knob. It is written down explicitly now, and every
+ * stored value that equalled the shipped pair was migrated to 0 on upgrade.
  */
-function resolveRegionHint(own: number, shipped: number, global: number): number {
-  return own === shipped ? global : own
+const REGION_HINT_FOLLOW = 0
+
+/**
+ * Resolve one region's explanatory knob against the global one.
+ *
+ * @param own - the region's stored value (0 = follow the global knob).
+ * @param global - the global knob on the 字体字号 page.
+ * @returns the value to publish for that region.
+ */
+function resolveRegionHint(own: number, global: number): number {
+  return own === REGION_HINT_FOLLOW ? global : own
 }
 
 /** Override-stack source for the explanatory-text colour (layered above the palette). */
@@ -566,6 +570,9 @@ const GLASS_SPLIT_MARKER = 'dsh.ui-aqua.glassBrightnessSplit'
 /** Marker for splitting the background brightness per backdrop source (runs once). */
 const BG_SOURCE_SPLIT_MARKER = 'dsh.ui-aqua.bgBrightnessSplit'
 
+/** Marker for turning derived region-follow values into an explicit 0 (runs once). */
+const REGION_FOLLOW_MARKER = 'dsh.ui-aqua.regionFollow'
+
 /** Field holding the background brightness for one backdrop source and appearance. */
 const BG_BRIGHTNESS_FIELDS = {
   fluid: { light: 'bgBrightnessLight', dark: 'bgBrightnessDark' },
@@ -647,10 +654,12 @@ function clampSetting(key: NumericKey, value: number): number {
       : 360
   const min = symmetric ? -100
     : key === 'lineHeight' ? 1
-    : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 40
+    : key === 'hintOpacity' ? 40
     : key === 'weightBody' || key === 'weightHeading' || key === 'hintWeight' ? 300
+    // Per-region knobs allow 0: that is the explicit "follow the global knob"
+    // state, and a clamp to 300 / 40 would turn it into a silent override.
     : key.startsWith('weightBody') || key.startsWith('weightHeading') ? 0
-    : key.startsWith('hintWeight') ? 300
+    : key.startsWith('hintWeight') || key.startsWith('hintOpacity') ? 0
       : 0
   return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : SETTINGS_DEFAULTS[key]
 }
@@ -1202,6 +1211,24 @@ export class AquaLayer {
           if (localStorage.getItem(NUMERIC_KEYS[second]) === null) localStorage.setItem(NUMERIC_KEYS[second], raw)
         }
         localStorage.setItem(BG_SOURCE_SPLIT_MARKER, '1')
+      }
+      // Per-region explanatory knobs moved from "equal to the shipped pair means
+      // follow" to an explicit 0. A stored 400 (weight) or 92 (strength) could
+      // only have been following — the migration rewrites exactly those to 0, so
+      // the rendering is unchanged and a later drag can no longer fall back into
+      // following by accident.
+      if (localStorage.getItem(REGION_FOLLOW_MARKER) === null) {
+        const shipped = { weight: 400, opacity: 92 } as const
+        for (const region of REGIONS) {
+          const fields = REGION_HINT_FIELDS[region]
+          for (const kind of ['weight', 'opacity'] as const) {
+            const key = fields[kind]
+            const raw = localStorage.getItem(NUMERIC_KEYS[key])
+            if (raw === null) continue
+            if (Number(raw) === shipped[kind]) localStorage.setItem(NUMERIC_KEYS[key], String(REGION_HINT_FOLLOW))
+          }
+        }
+        localStorage.setItem(REGION_FOLLOW_MARKER, '1')
       }
     } catch {
       /* ignore */
@@ -1879,16 +1906,16 @@ export class AquaLayer {
   resetRegion(region: RegionKey): void {
     this.setRegionWeight(region, 'body', 0)
     this.setRegionWeight(region, 'heading', 0)
-    this.setRegionHintNumber(region, 'weight', REGION_HINT_DEFAULTS.weight)
-    this.setRegionHintNumber(region, 'opacity', REGION_HINT_DEFAULTS.opacity)
+    this.setRegionHintNumber(region, 'weight', REGION_HINT_FOLLOW)
+    this.setRegionHintNumber(region, 'opacity', REGION_HINT_FOLLOW)
     this.setRegionHintColor(region, '')
   }
 
   /** Restore every region's explanatory-text knobs. */
   resetRegionHints(): void {
     for (const region of REGIONS) {
-      this.setRegionHintNumber(region, 'weight', REGION_HINT_DEFAULTS.weight)
-      this.setRegionHintNumber(region, 'opacity', REGION_HINT_DEFAULTS.opacity)
+      this.setRegionHintNumber(region, 'weight', REGION_HINT_FOLLOW)
+      this.setRegionHintNumber(region, 'opacity', REGION_HINT_FOLLOW)
       this.setRegionHintColor(region, '')
     }
   }
@@ -2274,8 +2301,8 @@ export class AquaLayer {
       const fields = REGION_HINT_FIELDS[region]
       // An untouched region follows the global knobs (see resolveRegionHint);
       // only a value the user moved becomes a local override.
-      const weight = resolveRegionHint(this.settings[fields.weight], REGION_HINT_DEFAULTS.weight, this.settings.hintWeight)
-      const opacity = resolveRegionHint(this.settings[fields.opacity], REGION_HINT_DEFAULTS.opacity, this.settings.hintOpacity)
+      const weight = resolveRegionHint(this.settings[fields.weight], this.settings.hintWeight)
+      const opacity = resolveRegionHint(this.settings[fields.opacity], this.settings.hintOpacity)
       style.setProperty(`--dsh-aqua-hint-w-${region}`, String(weight))
       style.setProperty(`--dsh-aqua-hint-o-${region}`, String(opacity / 100))
       const regionColor = hintColorValue(this.settings[fields.color], this.dark)

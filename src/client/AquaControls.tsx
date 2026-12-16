@@ -595,6 +595,47 @@ export function WeightSelect({ value, followLabel, label, onChange }: WeightSele
   )
 }
 
+/** Stepped value select whose first entry is "follow the global knob" (0). */
+export interface ValueSelectProps {
+  /** Accessible label. */
+  label: string
+  /** Current value; 0 renders as the follow option. */
+  value: number
+  /** Localized "follow" label. */
+  followLabel: string
+  /** Selectable values; the follow option is always added in front. */
+  options: readonly number[]
+  /** Display text for one option (defaults to the raw number). */
+  render?: (value: number) => string
+  /** Called with the picked value (0 = follow). */
+  onChange: (value: number) => void
+}
+
+/**
+ * Render a stepped value select with an explicit follow option.
+ *
+ * The same control the per-region weights already use, generalized so the
+ * explanatory-text strength can offer "follow" without a 0% reading.
+ *
+ * @param props - control props.
+ * @returns the select element.
+ */
+export function ValueSelect({ label, value, followLabel, options, render, onChange }: ValueSelectProps) {
+  return (
+    <select
+      className={css.weightSelect}
+      value={value}
+      aria-label={label}
+      onChange={(e) => { onChange(Number(e.target.value)) }}
+    >
+      <option value={0}>{followLabel}</option>
+      {options.map(option => (
+        <option key={option} value={option}>{render === undefined ? String(option) : render(option)}</option>
+      ))}
+    </select>
+  )
+}
+
 /** Hover preview bubble attached to one setting row. */
 export interface PreviewBubbleProps {
   /** Sample copy (localized). */
