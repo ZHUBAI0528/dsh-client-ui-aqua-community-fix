@@ -6,6 +6,8 @@
  * the ambient scene behind the app content; pointer-events pass through.
  */
 
+import { inkPrefix } from './decor-ink.ts'
+
 const SPACING = 90
 const REPEL_RADIUS = 140
 const REPEL_FORCE = 30
@@ -51,6 +53,16 @@ const MESH_INK = {
   dark: { line: 'rgba(150, 196, 255, ', dot: 'rgba(150, 196, 255, ' },
 } as const
 
+/** Decor knobs the theme layer drives; every field defaults to the shipped look. */
+export interface MeshConfig {
+  /** Grid pitch in px — smaller is denser. */
+  spacing?: number
+  /** Dot radius multiplier (1 = the shipped 2px). */
+  dotScale?: number
+  /** Hex ink override; '' or undefined follows the resolved scheme. */
+  ink?: string
+}
+
 /** Mesh handle: disposal + scheme following. */
 export interface MeshHandle {
   /** Stop the engine and remove the canvas. */
@@ -59,6 +71,8 @@ export interface MeshHandle {
   setDark: (dark: boolean) => void
   /** Repaint for the backdrop type (photo/film vs the fluid board). */
   setBackdrop: (onWallpaper: boolean) => void
+  /** Apply the decor knobs (density, dot scale, ink). */
+  setConfig: (config: MeshConfig) => void
 }
 
 interface Dot { restX: number; restY: number; x: number; y: number; vx: number; vy: number }
@@ -69,7 +83,7 @@ interface Dot { restX: number; restY: number; x: number; y: number; vx: number; 
  * @param dark - resolved scheme at mount (deep-sea highlight on dark).
  * @returns the handle.
  */
-export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
+export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig = {}): MeshHandle {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('data-dsh-aqua-mesh', '')
   canvas.setAttribute('aria-hidden', 'true')
@@ -77,7 +91,7 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
   const ctx = canvas.getContext('2d')
   if (ctx === null) {
     canvas.remove()
-    return { dispose: () => {}, setDark: () => {}, setBackdrop: () => {} }
+    return { dispose: () => {}, setDark: () => {}, setBackdrop: () => {}, setConfig: () => {} }
   }
 
   let darkMode = dark
@@ -88,7 +102,18 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
    * a foreground grid).
    */
   let alphaScale = 1
-  const ink = (): { line: string; dot: string } => (darkMode ? MESH_INK.dark : MESH_INK.light)
+  // Decor knobs. Density rides the grid pitch (the shipped 90px is the default),
+  // the dot scale multiplies the base radius, and the ink override replaces the
+  // scheme pair when the user picked one.
+  let spacing = config.spacing ?? SPACING
+  let dotScaleFactor = config.dotScale ?? 1
+  let inkHex = config.ink ?? ''
+  const dotRadius = (): number => DOT_RADIUS * dotScaleFactor
+  const ink = (): { line: string; dot: string } => {
+    const custom = inkHex === '' ? null : inkPrefix(inkHex)
+    if (custom !== null) return { line: custom, dot: custom }
+    return darkMode ? MESH_INK.dark : MESH_INK.light
+  }
   const lineAlpha = (): number => LINE_ALPHA * alphaScale
   const dotAlpha = (): number => DOT_ALPHA * alphaScale
 
@@ -108,15 +133,15 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
   const mouse = { x: NaN, y: NaN }
 
   const build = (): void => {
-    cols = Math.ceil(w / SPACING) + 1
-    rows = Math.ceil(h / SPACING) + 1
-    const startX = (w - (cols - 1) * SPACING) / 2
-    const startY = (h - (rows - 1) * SPACING) / 2
+    cols = Math.ceil(w / spacing) + 1
+    rows = Math.ceil(h / spacing) + 1
+    const startX = (w - (cols - 1) * spacing) / 2
+    const startY = (h - (rows - 1) * spacing) / 2
     dots = []
     for (let ry = 0; ry < rows; ry++) {
       for (let rx = 0; rx < cols; rx++) {
-        const x = startX + SPACING * rx
-        const y = startY + SPACING * ry
+        const x = startX + spacing * rx
+        const y = startY + spacing * ry
         dots.push({ restX: x, restY: y, x, y, vx: 0, vy: 0 })
       }
     }
@@ -227,14 +252,14 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
     }
     ctx.fillStyle = `${ink().dot}${dotAlpha()})`
     for (const dot of dots) {
-      let r = DOT_RADIUS
+      let r = dotRadius()
       let alpha = DOT_ALPHA * alphaScale
       if (!Number.isNaN(mx) && !Number.isNaN(my)) {
         const dx = dot.x - mx
         const dy = dot.y - my
         const dist = Math.sqrt(dx * dx + dy * dy)
         const near = Math.max(0, 1 - dist / REPEL_RADIUS)
-        r = DOT_RADIUS + 2 * near
+        r = dotRadius() + 2 * near
         alpha = DOT_ALPHA * alphaScale + 0.4 * near
       }
       ctx.globalAlpha = alpha
@@ -277,7 +302,8 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
       }
     }
     ctx.fillStyle = `${c.dot}${DOT_ALPHA})`
-    for (const dot of dots) ctx.fillRect(dot.x - DOT_RADIUS, dot.y - DOT_RADIUS, DOT_RADIUS * 2, DOT_RADIUS * 2)
+    const r = dotRadius()
+    for (const dot of dots) ctx.fillRect(dot.x - r, dot.y - r, r * 2, r * 2)
   }
 
   /**
@@ -309,6 +335,33 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
     if (raf === 0) raf = requestAnimationFrame(frame)
   }
 
+  /**
+   * Apply the decor knobs. A pitch or radius change invalidates the dot lattice,
+   * so those rebuild it; a pure ink change only repaints.
+   */
+  const setConfig = (next: MeshConfig): void => {
+    let rebuild = false
+    if (next.spacing !== undefined && next.spacing !== spacing) {
+      spacing = next.spacing
+      rebuild = true
+    }
+    if (next.dotScale !== undefined && next.dotScale !== dotScaleFactor) {
+      dotScaleFactor = next.dotScale
+      rebuild = true
+    }
+    if (next.ink !== undefined) inkHex = next.ink
+    if (rebuild) {
+      resize()
+      build()
+    }
+    if (reduced || coarse) {
+      paintStatic()
+      return
+    }
+    idle = false
+    if (raf === 0) raf = requestAnimationFrame(frame)
+  }
+
   if (reduced || coarse) {
     // Static frame for touch / reduced motion.
     paintStatic()
@@ -330,6 +383,7 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
       },
       setDark,
       setBackdrop,
+      setConfig,
     }
   }
 
@@ -341,7 +395,8 @@ export function mountMesh(host: HTMLElement, dark: boolean): MeshHandle {
       window.removeEventListener('pointermove', onMove)
       canvas.remove()
     },
-    setDark,
-    setBackdrop,
+      setDark,
+      setBackdrop,
+      setConfig,
+    }
   }
-}

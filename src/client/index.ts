@@ -75,6 +75,9 @@ export function apply(ctx: ClientContext): void {
       whale: s.whale,
       critters: s.critters,
       mesh: s.mesh,
+      meshDensity: s.meshDensity,
+      meshScale: s.meshScale,
+      meshInk: s.meshInk,
       spotlight: s.spotlight,
       submenuHold: s.submenuHold,
       menuOpacity: s.menuOpacity,
@@ -209,6 +212,18 @@ export function apply(ctx: ClientContext): void {
       },
       setMesh: (mesh) => {
         layer.setMesh(mesh)
+        sync()
+      },
+      setMeshDensity: (meshDensity) => {
+        layer.setMeshDensity(meshDensity)
+        sync()
+      },
+      setMeshScale: (meshScale) => {
+        layer.setMeshScale(meshScale)
+        sync()
+      },
+      setMeshInk: (meshInk) => {
+        layer.setMeshInk(meshInk)
         sync()
       },
       setSpotlight: (spotlight) => {

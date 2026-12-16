@@ -46,6 +46,12 @@ export interface AquaRowState {
   critters: boolean
   /** Interactive mesh (the site's dot-grid with pointer repel). */
   mesh: boolean
+  /** Mesh grid density, 0-100 (higher = tighter pitch). */
+  meshDensity: number
+  /** Mesh dot scale, 60-140 (%, 100 = shipped). */
+  meshScale: number
+  /** Mesh ink preset id ('' = follow the resolved scheme). */
+  meshInk: string
   /** Cursor spotlight glow following the pointer over the glass panes. */
   spotlight: boolean
   /** Keep a hover-opened submenu open when the same row is clicked. */
@@ -148,6 +154,12 @@ export interface AquaSettingsPayload {
   whale: boolean
   critters: boolean
   mesh: boolean
+  /** Mesh grid density, 0-100 (higher = tighter pitch). */
+  meshDensity: number
+  /** Mesh dot scale, 60-140 (%, 100 = shipped). */
+  meshScale: number
+  /** Mesh ink preset id ('' = follow the resolved scheme). */
+  meshInk: string
   spotlight: boolean
   submenuHold: boolean
   menuOpacity: number
@@ -236,6 +248,9 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       whale: true,
       critters: true,
       mesh: true,
+      meshDensity: 70,
+      meshScale: 100,
+      meshInk: '',
       spotlight: true,
       submenuHold: true,
       menuOpacity: 96,
@@ -310,6 +325,9 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.whale = next.whale
         d.critters = next.critters
         d.mesh = next.mesh
+        d.meshDensity = next.meshDensity
+        d.meshScale = next.meshScale
+        d.meshInk = next.meshInk
         d.spotlight = next.spotlight
         d.submenuHold = next.submenuHold
         d.menuOpacity = next.menuOpacity

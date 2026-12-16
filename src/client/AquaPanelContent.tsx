@@ -16,6 +16,7 @@ import {
   type FontPickerOption,
 } from './AquaControls.tsx'
 import { CHAT_COLORS, CODE_FONT_PRESETS, HINT_COLORS, paletteName, TEXT_FONT_PRESETS, TEXT_PALETTES, type FontRole } from './typography.ts'
+import { DECOR_INKS } from './decor-ink.ts'
 import { deleteImportedFont, ensureImportedFontFaces, FontImportError, releaseImportedFont, saveImportedFont, verifyImportedFont, type ImportedFont } from './font-store.ts'
 import { loadImageBlob, loadVideoCover } from './wallpaper-store.ts'
 import { BUILTIN_WALLPAPERS } from './builtin-wallpapers.ts'
@@ -302,6 +303,12 @@ export interface AquaPanelContentInjected {
   setWhale: (value: boolean) => void
   setCritters: (value: boolean) => void
   setMesh: (value: boolean) => void
+  /** Set the mesh grid density (0-100). */
+  setMeshDensity: (value: number) => void
+  /** Set the mesh dot scale (60-140%). */
+  setMeshScale: (value: number) => void
+  /** Set the mesh ink preset ('' = follow the scheme). */
+  setMeshInk: (value: string) => void
   setSpotlight: (value: boolean) => void
   setSubmenuHold: (value: boolean) => void
   setMenuOpacity: (value: number) => void
@@ -384,7 +391,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setSpotlight, setSubmenuHold, setMenuOpacity,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setSpotlight, setSubmenuHold, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness, authorizeVideo,
     setFontText, setFontCode, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetPalette,
@@ -415,6 +422,9 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const whale = useStore(s => s.whale)
   const critters = useStore(s => s.critters)
   const mesh = useStore(s => s.mesh)
+  const meshDensity = useStore(s => s.meshDensity)
+  const meshScale = useStore(s => s.meshScale)
+  const meshInk = useStore(s => s.meshInk)
   const spotlight = useStore(s => s.spotlight)
   const submenuHold = useStore(s => s.submenuHold)
   const menuOpacity = useStore(s => s.menuOpacity)
@@ -1148,6 +1158,31 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             {mesh ? t('aqua.enable') : t('aqua.disable')}
           </button>
         </div>
+        {mesh && (
+          <>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.meshDensity')} value={meshDensity} min={0} max={100} step={5} unit="%" onChange={setMeshDensity} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshDensity(70) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <Knob label={t('aqua.meshScale')} value={meshScale} min={60} max={140} step={5} unit="%" onChange={setMeshScale} />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshScale(100) }} />
+            </div>
+            <div className={css.fieldRow}>
+              <ColorDots
+                label={t('aqua.meshInk')}
+                value={meshInk}
+                options={DECOR_INKS.map(item => ({
+                  id: item.id,
+                  label: optionLabel(item),
+                  color: item.id === '' ? '' : (dark ? item.dark : item.light),
+                }))}
+                onChange={setMeshInk}
+              />
+              <ResetButton label={t('aqua.fontReset')} title={t('aqua.fontResetTitle')} onClick={() => { setMeshInk('') }} />
+            </div>
+          </>
+        )}
 
         <div className={css.miniTitle}>{t('aqua.decorHover')}</div>
         <div className={css.row}>

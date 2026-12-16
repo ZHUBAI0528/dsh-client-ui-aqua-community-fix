@@ -14,6 +14,7 @@ import type { ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/clien
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { ensureAmbientScene, removeAmbientScene, ensurePageFades, removePageFades } from './critters.ts'
+import { decorInkValue } from './decor-ink.ts'
 import { startEdgeMetrics, type EdgeMetricsHandle } from './edge-metrics.ts'
 import { attachFluidShader, SITE_FLUID_PARAMS, type FluidParams, type FluidShaderHandle } from './fluid-shader.ts'
 import { fluidToneColors, HUE_BASE } from './fluid-tones.ts'
@@ -351,6 +352,12 @@ export interface AquaSettings {
   critters: boolean
   /** Interactive mesh (the site's dot-grid with pointer repel). */
   mesh: boolean
+  /** Mesh grid density, 0-100 (higher = tighter pitch; the shipped look is 70). */
+  meshDensity: number
+  /** Mesh dot scale, 60-140 (%, 100 = shipped). */
+  meshScale: number
+  /** Mesh ink preset id from DECOR_INKS ('' = follow the resolved scheme). */
+  meshInk: string
   /** Cursor spotlight glow that follows the pointer over the glass panes. */
   spotlight: boolean
   /** Keep a hover-opened submenu open when the same row is clicked. */
@@ -460,6 +467,9 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   whale: true,
   critters: true,
   mesh: true,
+  meshDensity: 70,
+  meshScale: 100,
+  meshInk: '',
   spotlight: true,
   submenuHold: true,
   menuOpacity: 96,
@@ -534,6 +544,8 @@ const NUMERIC_KEYS = {
   wallpaperFrost: 'dsh.ui-aqua.wallpaperFrost',
   videoBlur: 'dsh.ui-aqua.videoBlur',
   videoBrightness: 'dsh.ui-aqua.videoBrightness',
+  meshDensity: 'dsh.ui-aqua.meshDensity',
+  meshScale: 'dsh.ui-aqua.meshScale',
   /* Typography numeric keys (host sizes are NOT stored here — they live in 设置) */
   lineHeight: 'dsh.ui-aqua.lineHeight',
   weightBody: 'dsh.ui-aqua.weightBody',
@@ -592,6 +604,7 @@ const STRING_KEYS = {
      "custom".) */
   fontText: 'dsh.ui-aqua.fontText',
   fontCode: 'dsh.ui-aqua.fontCode',
+  meshInk: 'dsh.ui-aqua.meshInk',
   hintColor: 'dsh.ui-aqua.hintColor',
   hintColorSidebar: 'dsh.ui-aqua.hintCSidebar',
   hintColorHeader: 'dsh.ui-aqua.hintCHeader',
@@ -645,7 +658,9 @@ function clampSetting(key: NumericKey, value: number): number {
   const symmetric = key.startsWith('glassBrightness') || key.startsWith('bgBrightness')
   const max = symmetric ? 100
     : key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
-    : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity' ? 100
+    : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
+      || key === 'meshDensity' ? 100
+    : key === 'meshScale' ? 140
     : key === 'lineHeight' ? 2.5
     : key === 'blurChat' || key === 'blurPages' ? 40
     : key === 'hintOpacity' || key.startsWith('hintOpacity') ? 100
@@ -654,6 +669,7 @@ function clampSetting(key: NumericKey, value: number): number {
       : 360
   const min = symmetric ? -100
     : key === 'lineHeight' ? 1
+    : key === 'meshScale' ? 60
     : key === 'hintOpacity' ? 40
     : key === 'weightBody' || key === 'weightHeading' || key === 'hintWeight' ? 300
     // Per-region knobs allow 0: that is the explicit "follow the global knob"
@@ -1246,6 +1262,8 @@ export class AquaLayer {
       bgBrightnessImageDark: readSetting('bgBrightnessImageDark'),
       bgBrightnessVideoLight: readSetting('bgBrightnessVideoLight'),
       bgBrightnessVideoDark: readSetting('bgBrightnessVideoDark'),
+      meshDensity: readSetting('meshDensity'),
+      meshScale: readSetting('meshScale'),
       chatAlpha: readSetting('chatAlpha'),
       background: readBackground(),
       wallpaper: readWallpaper(),
@@ -1265,6 +1283,7 @@ export class AquaLayer {
       ...this.readThemeTypography(),
       fontText: readStringSetting('fontText'),
       fontCode: readStringSetting('fontCode'),
+      meshInk: readStringSetting('meshInk'),
       hintColor: readStringSetting('hintColor'),
       blurChat: readSetting('blurChat'),
       blurPages: readSetting('blurPages'),
@@ -1523,6 +1542,32 @@ export class AquaLayer {
     this.settings.mesh = value
     writeMesh(value)
     if (this.enabled) this.syncMesh()
+  }
+
+  /** Set the mesh grid density (0-100; higher = tighter pitch). */
+  setMeshDensity(value: number): void {
+    const next = clampSetting('meshDensity', value)
+    if (next === this.settings.meshDensity) return
+    this.settings.meshDensity = next
+    writeSetting('meshDensity', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the mesh dot scale (60-140%, 100 = shipped). */
+  setMeshScale(value: number): void {
+    const next = clampSetting('meshScale', value)
+    if (next === this.settings.meshScale) return
+    this.settings.meshScale = next
+    writeSetting('meshScale', next)
+    if (this.enabled) this.syncDecorConfig()
+  }
+
+  /** Set the mesh ink preset ('' = follow the resolved scheme). */
+  setMeshInk(id: string): void {
+    if (id === this.settings.meshInk) return
+    this.settings.meshInk = id
+    writeStringSetting('meshInk', id)
+    if (this.enabled) this.syncDecorConfig()
   }
 
   /** Set the cursor-spotlight flag (pointer-tracking glass glow). */
@@ -2588,6 +2633,7 @@ export class AquaLayer {
       this.dark = next
       this.whaleHandle?.setDark(next)
       this.meshHandle?.setDark(next)
+      this.meshHandle?.setConfig(this.meshConfig())
       if (!this.enabled || domOwner !== this) return
       this.scheduleApply()
       this.applyFluidPalettes()
@@ -2613,6 +2659,21 @@ export class AquaLayer {
     }, delay))
   }
 
+  /** Mesh knobs for the ambient grid, resolved for the current scheme. */
+  private meshConfig(): { spacing: number, dotScale: number, ink: string } {
+    return {
+      // Density rides the grid pitch: 100 = the tightest 60px, 0 = a sparse 160px.
+      spacing: 160 - this.settings.meshDensity,
+      dotScale: this.settings.meshScale / 100,
+      ink: decorInkValue(this.settings.meshInk, this.dark),
+    }
+  }
+
+  /** Push the decor knobs into the mounted decorations. */
+  private syncDecorConfig(): void {
+    this.meshHandle?.setConfig(this.meshConfig())
+  }
+
   /** Mount or drop the particle whale to match enabled + the whale flag. */
   private syncWhale(): void {
     if (this.enabled && this.settings.whale) {
@@ -2632,7 +2693,7 @@ export class AquaLayer {
       if (this.meshHandle !== undefined) return
       const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
       if (ambient === null) return
-      this.meshHandle = mountMesh(ambient, this.dark)
+      this.meshHandle = mountMesh(ambient, this.dark, this.meshConfig())
     } else {
       this.meshHandle?.dispose()
       this.meshHandle = undefined
