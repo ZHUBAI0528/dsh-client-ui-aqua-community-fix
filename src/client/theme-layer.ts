@@ -276,6 +276,37 @@ export const AQUA_TOKEN_OVERRIDES: ThemeTokenOverrides = {
   '--dsw-alias-toast-bg': { light: '#1B3256', dark: '#1C2A3D' },
   '--dsw-alias-tooltip-bg': { light: '#13243E', dark: '#162130' },
 
+  // Menu plates and card fills. The host paints these as opaque slabs, which is
+  // what made every popup and panel card read as a hole in the glass. Rewriting
+  // the TOKEN (rather than chasing the selector) means surfaces this plugin has
+  // never seen inherit the same recipe — the trade the driftglass lineage makes.
+  '--dsw-menu-backdrop-filter': both('blur(14px) saturate(1.04)'),
+  '--dsw-menu-surface-fill': { light: 'rgba(255, 255, 255, 0.62)', dark: 'rgba(16, 26, 40, 0.72)' },
+  '--dsw-alias-card-fill': { light: 'rgba(255, 255, 255, 0.55)', dark: 'rgba(18, 28, 42, 0.62)' },
+  '--dsw-alias-card-fill-hover': { light: 'rgba(255, 255, 255, 0.7)', dark: 'rgba(22, 34, 50, 0.72)' },
+  '--dsw-alias-card-tile-fill': { light: 'rgba(255, 255, 255, 0.5)', dark: 'rgba(18, 28, 42, 0.58)' },
+  '--dsw-alias-settings-card-fill': { light: 'rgba(255, 255, 255, 0.5)', dark: 'rgba(18, 28, 42, 0.58)' },
+  '--dsw-alias-menu-group-header-fill': { light: 'rgba(255, 255, 255, 0.42)', dark: 'rgba(16, 26, 40, 0.5)' },
+  '--dsw-alias-hovercard-bg': { light: 'rgba(255, 255, 255, 0.72)', dark: 'rgba(14, 23, 36, 0.82)' },
+  '--dsw-alias-hovercard-label-primary': { light: '#1B2C42', dark: '#E6EEF8' },
+  '--dsw-alias-hovercard-label-secondary': { light: '#4A5A70', dark: '#B4C4D6' },
+  '--dsw-alias-hovercard-label-tertiary': { light: '#6B7B90', dark: '#8FA2B8' },
+  '--dsw-alias-bg-document-selection': { light: 'rgba(96, 152, 224, 0.22)', dark: 'rgba(120, 172, 240, 0.24)' },
+
+  // Diff plates. The red/green pair stays semantic — only its concentration
+  // drops, so a change reads as a tint over glass instead of a solid block.
+  '--dsw-alias-code-diff-added': { light: 'rgba(52, 168, 106, 0.16)', dark: 'rgba(74, 200, 140, 0.18)' },
+  '--dsw-alias-code-diff-deleted': { light: 'rgba(214, 78, 78, 0.15)', dark: 'rgba(240, 120, 120, 0.17)' },
+  '--dsw-alias-file-diff-added-bg': { light: 'rgba(52, 168, 106, 0.12)', dark: 'rgba(74, 200, 140, 0.14)' },
+  '--dsw-alias-file-diff-added-gutter': { light: 'rgba(52, 168, 106, 0.2)', dark: 'rgba(74, 200, 140, 0.22)' },
+  '--dsw-alias-file-diff-deleted-bg': { light: 'rgba(214, 78, 78, 0.11)', dark: 'rgba(240, 120, 120, 0.13)' },
+  '--dsw-alias-file-diff-deleted-gutter': { light: 'rgba(214, 78, 78, 0.19)', dark: 'rgba(240, 120, 120, 0.21)' },
+
+  // The label pairs that ride the tooltip and toast plates, so their copy keeps
+  // contrast against the new fills.
+  '--dsw-alias-tooltip-label': { light: '#EAF2FF', dark: '#E6EEF8' },
+  '--dsw-alias-toast-action': both('#8FD6F0'),
+
   // Elevation shadows (blue-tinted depth).
   '--dsw-shadow-lv1': { light: '0 2px 4px rgba(19, 45, 83, 0.06)', dark: '0 2px 4px rgba(2, 6, 14, 0.5)' },
   '--dsw-shadow-lv1-blur': { light: '0 4px 12px rgba(19, 45, 83, 0.05)', dark: '0 4px 12px rgba(2, 6, 14, 0.4)' },
