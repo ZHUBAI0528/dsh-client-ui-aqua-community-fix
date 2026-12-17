@@ -2498,8 +2498,17 @@ html[data-dsh-aqua][data-dsh-aqua-edge-flow='off'] .dsh-aqua-liquid-rest::after 
   --dsh-aqua-sheet-veil: var(--dsh-aqua-pages-veil, var(--dsh-aqua-chat-white, 0));
 }
 
-/* New session / welcome page: no blur on the column itself. */
+/* New session / welcome page: the centre sheet is fully clear so the
+   wallpaper / fluid shows untouched (no blur AND no white/dark veil fill).
+   Scoped to the hero phase only — every normal conversation keeps its
+   会话详情模糊度 sheet and menu pages keep theirs. */
+[data-dsh-aqua] :is([data-dsh-center], [class*='centerCol']):has([data-phase='hero'], [data-content-phase='hero']) {
+  --dsh-aqua-sheet-blur: 0px;
+  --dsh-aqua-sheet-veil: 0;
+}
+
 [data-dsh-aqua] :is([data-dsh-center], [class*='centerCol']):has([data-phase='hero'], [data-content-phase='hero'])::before {
+  background: transparent !important;
   backdrop-filter: none !important;
 }
 

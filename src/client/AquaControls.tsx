@@ -353,12 +353,53 @@ export function FontPicker({ label, value, options, onChange, onRestore, restore
     const trigger = triggerRef.current
     if (trigger === null) return
     const box = trigger.getBoundingClientRect()
-    const below = window.innerHeight - box.bottom - 8
-    const above = box.top - 8
+    // A `position: fixed` descendant is laid out against the nearest ancestor
+    // that creates a fixed containing block (transform / filter /
+    // backdrop-filter / containment ...). The settings dialog carries
+    // `backdrop-filter` for its glass sheet, so fixed coords are relative to
+    // the DIALOG's padding box, not the viewport. Convert the trigger's
+    // viewport rect into that box, otherwise the list lands offset by the
+    // dialog's own position (far from the trigger — effectively invisible).
+    let left = box.left
+    let top = box.bottom + 4
+    let bottomInset = window.innerHeight - box.top + 4
+    let below = window.innerHeight - box.bottom - 8
+    let above = box.top - 8
+    let boundary: HTMLElement | null = trigger.parentElement
+    while (boundary !== null && boundary !== document.body && boundary !== document.documentElement) {
+      const style = getComputedStyle(boundary)
+      const contains = /paint|layout|strict|content/.test(style.contain)
+      const willChange = style.willChange
+      const createsContainingBlock = style.transform !== 'none'
+        || style.perspective !== 'none'
+        || style.filter !== 'none'
+        || style.backdropFilter !== 'none'
+        || willChange === 'transform'
+        || willChange === 'filter'
+        || willChange === 'backdrop-filter'
+        || contains
+      if (createsContainingBlock) {
+        const rect = boundary.getBoundingClientRect()
+        const bl = parseFloat(style.borderLeftWidth) || 0
+        const bt = parseFloat(style.borderTopWidth) || 0
+        const br = parseFloat(style.borderRightWidth) || 0
+        const bb = parseFloat(style.borderBottomWidth) || 0
+        const originLeft = rect.left + bl
+        const originTop = rect.top + bt
+        const boxHeight = rect.height - bt - bb
+        left = box.left - originLeft
+        top = box.bottom + 4 - originTop
+        bottomInset = boxHeight - (box.top - originTop) + 4
+        below = boxHeight - (box.bottom - originTop) - 8
+        above = (box.top - originTop) - 8
+        break
+      }
+      boundary = boundary.parentElement
+    }
     if (below < 280 && above > below) {
-      setPlacement({ left: box.left, width: box.width, bottom: window.innerHeight - box.top + 4, maxHeight: Math.min(320, Math.max(160, above)) })
+      setPlacement({ left, width: box.width, bottom: bottomInset, maxHeight: Math.min(320, Math.max(160, above)) })
     } else {
-      setPlacement({ left: box.left, width: box.width, top: box.bottom + 4 })
+      setPlacement({ left, width: box.width, top })
     }
   }, [open])
 

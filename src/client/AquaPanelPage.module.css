@@ -111,6 +111,197 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+
+/* Star pill next to the master switch (left of the On/Off button), styled like
+   dsh-armory's RepoStarChip: outline capsule, faded-star outline at rest,
+   amber star + count on hover, sparkles/burst on click, opens the repo. */
+.masterActions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.star {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  corner-shape: round;
+  background: color-mix(in srgb, #fff calc(30% * var(--dsh-aqua-frost, 1)), transparent);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+body[data-ds-dark-theme] .star {
+  background: color-mix(in srgb, #cfe0f5 calc(12% * var(--dsh-aqua-frost, 1)), transparent);
+}
+
+.star:hover {
+  border-color: #e0a12c;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.star:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.starLabel {
+  font-weight: 600;
+}
+
+.starCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.star:hover .starCount {
+  color: #e0a12c;
+}
+
+/* Resting star is a low-opacity fill; hover turns it solid amber with a small
+   tilt so it reads as clickable. */
+.starSvg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  transition: color 0.14s, transform 0.2s;
+}
+
+.star:hover .starSvg {
+  color: #e0a12c;
+  transform: rotate(18deg) scale(1.12);
+}
+
+.starSvg path {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.3;
+  transition: opacity 0.14s;
+}
+
+.star:hover .starSvg path {
+  opacity: 1;
+}
+
+/* Two tiny sparkles, only visible on hover / after the click (no layout cost). */
+.starSparkA,
+.starSparkB {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #e0a12c;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.3);
+}
+
+.starSparkA {
+  left: 3px;
+  top: 3px;
+}
+
+.starSparkB {
+  right: 4px;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+}
+
+.star:hover .starSparkA,
+.star:hover .starSparkB {
+  animation: starTwinkle 0.9s ease-out;
+}
+
+.star:hover .starSparkB {
+  animation-delay: 0.16s;
+}
+
+.starBurst {
+  border-color: #e0a12c;
+}
+
+.starBurst .starSvg {
+  animation: starPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.starBurst .starSparkA,
+.starBurst .starSparkB {
+  animation: starTwinkle 0.55s ease-out;
+}
+
+@keyframes starTwinkle {
+  0% { opacity: 0; transform: scale(0.3) rotate(0); }
+  45% { opacity: 1; transform: scale(1) rotate(35deg); }
+  100% { opacity: 0; transform: scale(0.5) rotate(70deg); }
+}
+
+@keyframes starPop {
+  0% { transform: scale(1) rotate(0); }
+  35% { transform: scale(1.5) rotate(24deg); }
+  70% { transform: scale(0.92) rotate(-6deg); }
+  100% { transform: scale(1.12) rotate(18deg); }
+}
+
+/* Theme off: hand the pill back to the host tokens like the master toggle. */
+html:not([data-dsh-aqua]) .star {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-border-l2);
+}
+
+html:not([data-dsh-aqua]) .star:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* Motion toggles: reduced motion / 界面过渡动效 off drop the spin and sparks. */
+@media (prefers-reduced-motion: reduce) {
+  .star,
+  .starSvg,
+  .starSvg path {
+    transition: none;
+  }
+
+  .star:hover .starSvg {
+    transform: none;
+  }
+
+  .starBurst .starSvg {
+    animation: none;
+    transform: none;
+  }
+
+  .star:hover .starSparkA,
+  .star:hover .starSparkB,
+  .starBurst .starSparkA,
+  .starBurst .starSparkB {
+    animation: none;
+    opacity: 0.9;
+  }
+}
+
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .starSvg,
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .starSparkA,
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .starSparkB {
+  transition: none;
+  animation: none !important;
+}
+
 /* Master toggle — the SAME glass pill recipe as the Appearance chips
    (`segChip` / `segChipActive` in AquaAppearanceRow.module.css): translucent
    fill + rim light at rest, specular face + 700 weight + jelly pop when on.

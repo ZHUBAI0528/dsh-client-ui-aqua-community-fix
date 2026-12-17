@@ -30,7 +30,7 @@ Published under the `dsh-plugin` topic, so it shows up on the [dsh-plugin commun
 | Base of this fork | upstream **v1.3.0** sources |
 | Maintained by | **ZHUBAI0528** — [repository](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | This package | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
-| Version | **2.3.0** |
+| Version | **2.4.0** |
 | **DSH support** | **>=0.2.1-0 <0.4.0-0** |
 | License | **AGPL-3.0** (inherited from upstream `LICENSE`; original copyright and licence notice retained verbatim) |
 
@@ -46,13 +46,12 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 
 ## Differences from upstream v1.3.0
 
-| Item | Upstream v1.3.0 | This package v2.3.0 |
+| Item | Upstream v1.3.0 | This package v2.4.0 |
 |---|---|---|
 | Layout modes | **Mica + Compatibility**, switchable | **Mica only** — compatibility mode and its selector are removed (tokens and styles too) |
 | Edge blur bands | 5px gradient blur bands at the top/bottom (an upstream feature) | **Removed** — they read as an extra gradient wash over the page edges; readability is carried by the column veil instead (the 13px edge fade stays) |
-| Submenu opacity | not available | **New** setting, default 96%, a fill stop alongside the chat slab veil |
-| Submenu click | opens on hover, then a click closes it | **New "click keeps it open"**: a hover-opened submenu survives the click and closes on the next one; works at any depth via ARIA, keyboard Enter unaffected |
-| Popup material | `62% × frost` fill (≈8.7% by default), text behind was legible through it | **96%** fill + `blur + 4px`, panels no longer show the text behind |
+| Submenu opacity | not available | **New** setting, default 60% (old 96% migrated), a fill stop alongside the chat slab veil |
+| Popup material | `62% × frost` fill (≈8.7% by default), text behind was legible through it | dedicated menu fill + blur, panels no longer show the text behind |
 | Composer and stats line | two panes with a 6px gap | **one continuous piece of glass** (single radius, hairline divider) |
 | Light-mode conversation area | if the host or a skin plugin wrote the column background, the veil lost and the area went all-white; the opacity knob did nothing | **Fixed**: the veil is `!important` and also matches `[class*='centerCol']`, so it no longer depends on stamp timing |
 | Scheme switching | switching to dark left the backdrop light until a knob was touched | **Fixed**: the layer watches `body[data-ds-dark-theme]` and recomputes the fluid palette, glow tone and brightness direction |
@@ -74,8 +73,7 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 - **Background brightness**: follows the resolved scheme — dark 0–50 darkens, light 50–100 brightens, 50 is unchanged
 - **Two conversation blurs**: one for an open session record, one for pages opened from the left menu; the sidebar's state picks between them
 - **Submenu opacity**: fill strength for popups (menus, dropdowns, quick-invoke panels), independent of the cards
-- **Submenu display**: popups get a 96% fill plus extra blur, so multi-level menus stay legible above the transcript
-- **Submenu interaction → click keeps it open**: a hover-opened submenu stays open when clicked, and closes on the next click
+- **Submenu display**: popups get a readable fill plus extra blur, so multi-level menus stay legible above the transcript
 - **Ambient decor**: particle whale (the deepseek.com/harness centerpiece), fish, and the interactive mesh — each toggleable
 - **Hover effects → cursor glow**: a highlight that follows the pointer
 - **Glossy "Harness" badge**: dark mode swaps the sidebar wordmark for the official nameplate pill
@@ -116,7 +114,7 @@ Options:
 | Flag | Meaning |
 |---|---|
 | `-Profile desktop` | target profile (default `web`) |
-| `-Version v2.3.0` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
+| `-Version v2.4.0` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
 | `-DshHome <path>` | DSH home (default `%USERPROFILE%\.dsh`) |
 | `-Link` | **development only**, see below |
 
@@ -173,12 +171,12 @@ The panel is a two-column layout: six fixed categories on the left (click to swi
 
 | Category | Contents |
 |---|---|
-| `Appearance` | Mode (light / dark / system), theme colour schemes (auto-fill grid), what the scheme paints (four columns), conversation ink, explanatory / code / terminal inks |
-| `Glass` | live glass preview, glass blur, frost, glass brightness, conversation blur, menu-page blur, submenu opacity, click keeps submenus open, cursor glow (colour source: fluid hue or scheme accent) |
-| `Backdrop` | source, hue, colour depth, background brightness, wallpaper / video management and blur/brightness, wallpaper text halo |
-| `Typography` | body / code / terminal fonts, sizes and line height, weights, explanatory text (font / weight / strength / colour) |
-| `Per-region tuning` | weights and explanatory overrides for sidebar / header / conversation / composer, line height, per-region reset |
-| `Decor & motion` | particle whale (size / opacity / ink), fish (density / scale / ink), interactive mesh (density / scale / ink) — 13 ink presets like the text colours |
+| `Appearance & colours` | Mode (light / dark / system), theme colour schemes (auto-fill grid), what the scheme paints (four columns), conversation ink, explanatory / code / terminal inks |
+| `Glass & popups` | live glass preview, glass blur, frost, glass brightness, conversation blur, menu-page blur, submenu opacity, submenu glass blur, cursor glow (colour source: fluid hue or scheme accent) |
+| `Backdrop & wallpaper` | source, hue, colour depth, background brightness, fluid motion switch, wallpaper / video management and blur/brightness, wallpaper text halo |
+| `Fonts & typography` | body / code / terminal fonts, sizes and line height, weights, explanatory text (font / weight / strength / colour) |
+| `Per-region overrides` | weights and explanatory overrides for sidebar / header / conversation / composer, line height, per-region reset |
+| `Motion & decor` | ambient motion (breathe, particle whale, fish, interactive mesh), UI motion (liquid capsule slide, selection edge flow, page transitions), hover & interaction (cursor glow) — each toggled independently, 13 decor ink presets |
 
 Every glass surface shares one **edge recipe**: a 1px rim light along the outline, a lit corner plus the opposite corner's shade, and a soft refraction fringe along the top and bottom edges.
 
@@ -213,7 +211,7 @@ The two wallpaper types expose different knobs: images get **Wallpaper blur** an
 | Frost | all | 0–100% | 1% | 7% |
 | Glass brightness | all | -100–100 (negative dims / positive brightens) | 1% | 0 |
 | Background brightness | all | -100–100 (negative dims / positive brightens) | 1% | 0 |
-| Submenu opacity | all | 0–100% | 1% | 96% |
+| Submenu opacity | all | 0–100% | 1% | 60% |
 
 **Glass brightness** and **background brightness** share one direction: **right (positive) brightens, left (negative) dims** in both schemes; each keeps one value per appearance (and background brightness also per backdrop source). Both reset via the row's ↺ button; double-click reset was removed.
 
