@@ -115,10 +115,16 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
   let inkRgb = inkHex === '' ? null : inkChannels(inkHex)
   let width = 0
   let height = 0
+  /** Viewport box of the holder, cached so pointermove never forces layout. */
+  let holderBox = { left: 0, top: 0, width: 0, height: 0 }
+  let phaseHost: HTMLElement | null = null
 
   /** Center the wrapper on the main column (viewports minus the sidebar). */
   const positionHost = (): void => {
-    const phase = document.querySelector<HTMLElement>('[data-phase]')
+    if (phaseHost === null || !phaseHost.isConnected) {
+      phaseHost = document.querySelector<HTMLElement>('[data-phase]')
+    }
+    const phase = phaseHost
     const rect = phase?.getBoundingClientRect()
     const r = (rect !== undefined && rect.width > 0)
       ? rect
@@ -130,6 +136,7 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
     if (holder.style.height !== `${size}px`) holder.style.height = `${size}px`
     if (holder.style.left !== `${left}px`) holder.style.left = `${left}px`
     if (holder.style.top !== `${top}px`) holder.style.top = `${top}px`
+    holderBox = { left: left - size / 2, top: top - size / 2, width: size, height: size }
   }
 
   /** Keep the canvas backing store in step with the holder box. */
@@ -138,10 +145,13 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
     const rect = holder.getBoundingClientRect()
     width = Math.max(1, rect.width)
     height = Math.max(1, rect.height)
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    // Particles are soft points, so 1.25x is visually indistinguishable while
+    // cutting the backing store by ~30% versus 1.5x.
+    dpr = Math.min(window.devicePixelRatio || 1, 1.25)
     canvas.width = Math.max(1, Math.round(width * dpr))
     canvas.height = Math.max(1, Math.round(height * dpr))
     scale = height / WORLD_H
+    holderBox = { left: rect.left, top: rect.top, width, height }
   }
 
   /** Sample the fish SVG onto the 60×60 grid and build the particle set. */
@@ -222,6 +232,17 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
     const strength = MOUSE_STRENGTH
     const size = Math.max(1.1, 0.06 * scale * dpr)
     const breathe = 0.15 * Math.sin(0.4 * time)
+    // Precompute 16 quantised brightness buckets once per frame instead of
+    // allocating one `rgba(...)` string per particle (hundreds of GC strings
+    // per frame at 30fps). Per-particle alpha rides globalAlpha.
+    const br = inkRgb === null ? (darkMode ? 0.75 : 0.42) : inkRgb.r / 255
+    const bg = inkRgb === null ? (darkMode ? 0.8 : 0.44) : inkRgb.g / 255
+    const bb = inkRgb === null ? (darkMode ? 0.9 : 0.47) : inkRgb.b / 255
+    const shades: string[] = new Array(16)
+    for (let k = 0; k < 16; k += 1) {
+      const f = k / 15
+      shades[k] = `rgb(${Math.min(255, Math.round(br * f * 255))}, ${Math.min(255, Math.round(bg * f * 255))}, ${Math.min(255, Math.round(bb * f * 255))})`
+    }
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i]
       const loose = LOOSE * (0.25 + 0.75 * p.edge) * assembly
@@ -270,18 +291,15 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
       const baseAlpha = 0.45 + 0.3 * assembly
       const shimmer = Math.sin(time * 1.5 + px * 5 + py * 3) * 0.1 + 0.9
       const alpha = p.opacity * (baseAlpha + glow) * shimmer * Math.min(vLight, 1) * opacityFactor
-      const br = inkRgb === null ? (darkMode ? 0.75 : 0.42) : inkRgb.r / 255
-      const bg = inkRgb === null ? (darkMode ? 0.8 : 0.44) : inkRgb.g / 255
-      const bb = inkRgb === null ? (darkMode ? 0.9 : 0.47) : inkRgb.b / 255
-      const r = Math.min(255, Math.round((br * assembly + glow * 0.2) * vLight * 255))
-      const g = Math.min(255, Math.round((bg * assembly + glow * 0.3) * vLight * 255))
-      const b = Math.min(255, Math.round((bb * assembly + glow * 0.5) * vLight * 255))
       if (alpha <= 0.004) continue
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`
+      const level = Math.max(0, Math.min(15, Math.round(Math.max(0, Math.min(1, vLight * assembly + glow * 0.2)) * 15)))
+      ctx.fillStyle = shades[level]
+      ctx.globalAlpha = alpha > 1 ? 1 : alpha
       const sx = width / 2 + px * scale - size / 2
       const sy = height / 2 - (py + breathe) * scale - size / 2
       ctx.fillRect(sx, sy, size, size)
     }
+    ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'
   }
 
@@ -292,11 +310,11 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
 
   let mouseNdc = { x: 0, y: 0 }
   const onMove = (event: PointerEvent): void => {
-    const rect = holder.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
+    const box = holderBox
+    if (box.width === 0 || box.height === 0) return
     mouseNdc = {
-      x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
-      y: -(((event.clientY - rect.top) / rect.height) * 2 - 1),
+      x: ((event.clientX - box.left) / box.width) * 2 - 1,
+      y: -(((event.clientY - box.top) / box.height) * 2 - 1),
     }
   }
   window.addEventListener('pointermove', onMove, { passive: true })
@@ -305,6 +323,7 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
     if (disposed) return
     // 30fps throttle (the site runs FPS 30).
     let last = performance.now()
+    let layoutAt = 0
     const step = (now: number): void => {
       if (disposed) return
       if (now - last < 1000 / FPS) {
@@ -313,8 +332,12 @@ export function mountWhale(host: HTMLElement, dark: boolean, config: WhaleConfig
       }
       last = now - ((now - last) % (1000 / FPS))
       // The phase container mounts after the plugin, and the sidebar can
-      // collapse/expand — keep the wrapper centered on the main column.
-      positionHost()
+      // collapse/expand — keep the wrapper centered, but only re-measure
+      // every ~300ms instead of reading layout on every frame.
+      if (now - layoutAt > 300) {
+        layoutAt = now
+        positionHost()
+      }
       const elapsed = (now - startedAt) / 1000
       const raw = Math.min(1, Math.max(0, (elapsed - 0.3) / 2.5))
       const D = 1 - Math.pow(1 - raw, 3)

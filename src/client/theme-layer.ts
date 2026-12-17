@@ -40,7 +40,6 @@ const COVER_WIDTH = 480
 const COVER_HEIGHT = 270
 import { attachFluidInteractions } from './fluid-interactions.ts'
 import { startSeamStamper } from './seam-stamper.ts'
-import { startSubmenuHold } from './submenu-hold.ts'
 import { mountWhale, type WhaleHandle } from './whale.ts'
 import { mountMesh, type MeshHandle } from './mesh.ts'
 import { startSpotlight, SPOTLIGHT_ATTRIBUTE } from './spotlight.ts'
@@ -245,9 +244,18 @@ export const AQUA_TOKEN_OVERRIDES: ThemeTokenOverrides = {
   '--dsw-alias-interactive-bg-hover-solid': { light: '#F0F5FB', dark: '#1C2A3D' },
 
   // Markdown / code surfaces.
-  '--dsw-alias-markdown-code-block': { light: '#F0F5FB', dark: '#0D141F' },
-  '--dsw-alias-markdown-code-block-banner': { light: '#F5F8FD', dark: '#121B29' },
-  '--dsw-alias-markdown-inline-code': { light: '#E4EDF8', dark: '#172334' },
+  '--dsw-alias-markdown-code-block': {
+    light: 'color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(38% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+    dark: 'color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(48% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+  },
+  '--dsw-alias-markdown-code-block-banner': {
+    light: 'color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(46% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+    dark: 'color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(56% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+  },
+  '--dsw-alias-markdown-inline-code': {
+    light: 'color-mix(in srgb, var(--dsh-aqua-glass-base-light) calc(44% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+    dark: 'color-mix(in srgb, var(--dsh-aqua-glass-base-dark) calc(54% + var(--dsh-aqua-glass-lift, 0%)), transparent)',
+  },
   '--dsw-alias-markdown-citation': { light: '#EAF1F9', dark: '#1A2534' },
   '--dsw-alias-markdown-tag': { light: '#E4EDF8', dark: '#162130' },
   '--dsw-alias-markdown-placeholder': { light: '#EAF1F9', dark: '#131D2B' },
@@ -410,8 +418,16 @@ export interface AquaSettings {
   spotlight: boolean
   /** Cursor glow colour source: the fluid hue or the text palette accent. */
   spotlightSource: SpotlightColorSource
-  /** Keep a hover-opened submenu open when the same row is clicked. */
-  submenuHold: boolean
+  /** Fluid board animation; off parks the shader on one static frame. */
+  fluidMotion: boolean
+  /** Ambient gradient breathing animation. */
+  ambientBreathe: boolean
+  /** Liquid glass capsule travel + backdrop refraction on selection changes. */
+  liquidMotion: boolean
+  /** Continuous edge-light flow on the selected pill/sidebar row. */
+  edgeFlow: boolean
+  /** Short UI transitions (category flow-in, jelly chips, dialog entrances). */
+  uiMotion: boolean
   /** Submenu/popup surface opacity, 0-100 (0 = clear glass, 100 = solid). */
   menuOpacity: number
   /** Chat surface veil, 0-100 (0 = the backdrop shows untouched, 100 = an opaque chat slab). */
@@ -492,6 +508,8 @@ export interface AquaSettings {
   blurChat: number
   /** Blur radius for menu pages / feature pages, px. */
   blurPages: number
+  /** Submenu / popup glass blur radius, px (-1 = follow the global glass blur). */
+  blurMenu: number
   /* Per-region explanatory text: weight / strength / colour, four regions. */
   hintWeightSidebar: number
   hintOpacitySidebar: number
@@ -541,8 +559,12 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   meshInk: '',
   spotlight: true,
   spotlightSource: 'fluid',
-  submenuHold: true,
-  menuOpacity: 96,
+  fluidMotion: true,
+  ambientBreathe: true,
+  liquidMotion: true,
+  edgeFlow: true,
+  uiMotion: true,
+  menuOpacity: 60,
   chatAlpha: 25,
   fluidHue: 320,
   fluidDepth: 25,
@@ -585,6 +607,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   hintColor: '',
   blurChat: 14,
   blurPages: 14,
+  blurMenu: -1,
   hintWeightSidebar: 400,
   hintOpacitySidebar: 92,
   hintColorSidebar: '',
@@ -644,6 +667,7 @@ const NUMERIC_KEYS = {
   hintOpacity: 'dsh.ui-aqua.hintOpacity',
   blurChat: 'dsh.ui-aqua.blurChat',
   blurPages: 'dsh.ui-aqua.blurPages',
+  blurMenu: 'dsh.ui-aqua.blurMenu',
   hintWeightSidebar: 'dsh.ui-aqua.hintWSidebar',
   hintOpacitySidebar: 'dsh.ui-aqua.hintOSidebar',
   hintWeightHeader: 'dsh.ui-aqua.hintWHeader',
@@ -666,6 +690,9 @@ const BG_SOURCE_SPLIT_MARKER = 'dsh.ui-aqua.bgBrightnessSplit'
 
 /** Marker for turning derived region-follow values into an explicit 0 (runs once). */
 const REGION_FOLLOW_MARKER = 'dsh.ui-aqua.regionFollow'
+
+/** Marker for lowering the old 96% menu fill default to the glassy 60% (runs once). */
+const MENU_OPACITY_MIGRATION_MARKER = 'dsh.ui-aqua.menuOpacityGlass'
 
 /** Field holding the background brightness for one backdrop source and appearance. */
 const BG_BRIGHTNESS_FIELDS = {
@@ -719,12 +746,16 @@ const MIGRATED_KEY = 'dsh.ui-aqua.migrated-v3'
 const WHALE_KEY = 'dsh.ui-aqua.whale'
 const CRITTERS_KEY = 'dsh.ui-aqua.critters'
 const MESH_KEY = 'dsh.ui-aqua.mesh'
+const FLUID_MOTION_KEY = 'dsh.ui-aqua.fluidMotion'
+const AMBIENT_BREATHE_KEY = 'dsh.ui-aqua.ambientBreathe'
+const LIQUID_MOTION_KEY = 'dsh.ui-aqua.liquidMotion'
+const EDGE_FLOW_KEY = 'dsh.ui-aqua.edgeFlow'
+const UI_MOTION_KEY = 'dsh.ui-aqua.uiMotion'
 
 /** Wallpaper text halo flag. */
 const TEXT_HALO_KEY = 'dsh.ui-aqua.textHalo'
 const SPOTLIGHT_KEY = 'dsh.ui-aqua.spotlight'
 const SPOTLIGHT_SOURCE_KEY = 'dsh.ui-aqua.spotlightSource'
-const SUBMENU_HOLD_KEY = 'dsh.ui-aqua.submenuHold'
 
 /** Region → the two settings fields that carry its body / heading weight. */
 const REGION_WEIGHT_FIELDS = {
@@ -749,7 +780,7 @@ function clampSetting(key: NumericKey, value: number): number {
   // same -100..100 scale, so the two sliders read identically.
   const symmetric = key.startsWith('glassBrightness') || key.startsWith('bgBrightness')
   const max = symmetric ? 100
-    : key === 'blur' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
+    : key === 'blur' || key === 'blurMenu' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
     : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
       || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity' ? 100
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 140
@@ -761,6 +792,7 @@ function clampSetting(key: NumericKey, value: number): number {
     : key.startsWith('weightBody') || key.startsWith('weightHeading') || key.startsWith('hintWeight') ? 800
       : 360
   const min = symmetric ? -100
+    : key === 'blurMenu' ? -1
     : key === 'lineHeight' ? 1
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 60
     : key === 'hintOpacity' ? 40
@@ -909,6 +941,25 @@ function writeTextHalo(value: boolean): void {
   }
 }
 
+/** Read a boolean motion flag (absent means on, preserving shipped defaults). */
+function readBoolFlag(key: string): boolean {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? true : raw === 'true'
+  } catch {
+    return true
+  }
+}
+
+/** Persist a boolean motion flag. */
+function writeBoolFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, String(value))
+  } catch {
+    /* in-memory state still applies for this tab */
+  }
+}
+
 /** Read the particle-whale flag (absent means on). */
 function readWhale(): boolean {
   try {
@@ -1003,25 +1054,6 @@ function writeSpotlightSource(value: SpotlightColorSource): void {
   }
 }
 
-/** Read the submenu click-hold flag (absent means on). */
-function readSubmenuHold(): boolean {
-  try {
-    const raw = localStorage.getItem(SUBMENU_HOLD_KEY)
-    return raw === null ? true : raw === 'true'
-  } catch {
-    return true
-  }
-}
-
-/** Persist the submenu click-hold flag. */
-function writeSubmenuHold(value: boolean): void {
-  try {
-    localStorage.setItem(SUBMENU_HOLD_KEY, String(value))
-  } catch {
-    /* in-memory state still applies for this tab */
-  }
-}
-
 /** Current scheme from the presenter-owned body attribute. */
 function activeScheme(): 'light' | 'dark' {
   return document.body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
@@ -1065,7 +1097,6 @@ export class AquaLayer {
   private interactionDisposer: (() => void) | undefined
   private themeListener: (() => void) | undefined
   private seamDisposer: (() => void) | undefined
-  private submenuHoldDisposer: (() => void) | undefined
   private attributeGuard: MutationObserver | undefined
   private schemeObserver: MutationObserver | undefined
   private fluidRetryTimer: number | undefined
@@ -1133,9 +1164,6 @@ export class AquaLayer {
     this.migrateLegacyWallpaper()
     this.dark = this.resolveScheme()
     this.sync()
-    // Interaction shim: independent of the visual flip — turning the glass
-    // theme off must not change how submenus answer a click.
-    this.syncSubmenuHold()
   }
 
   /**
@@ -1376,6 +1404,14 @@ export class AquaLayer {
         }
         localStorage.setItem(REGION_FOLLOW_MARKER, '1')
       }
+      // 子菜单不透明度 shipped at 96%, which resolved to a 96% white slab and
+      // hid the glass entirely. Map the old default to the new glassy 60%; a
+      // value the user deliberately moved away from 96 is left untouched.
+      if (localStorage.getItem(MENU_OPACITY_MIGRATION_MARKER) === null) {
+        const raw = localStorage.getItem(NUMERIC_KEYS.menuOpacity)
+        if (raw !== null && Number(raw) === 96) localStorage.setItem(NUMERIC_KEYS.menuOpacity, '60')
+        localStorage.setItem(MENU_OPACITY_MIGRATION_MARKER, '1')
+      }
     } catch {
       /* ignore */
     }
@@ -1412,7 +1448,11 @@ export class AquaLayer {
       mesh: readMesh(),
       spotlight: readSpotlight(),
       spotlightSource: readSpotlightSource(),
-      submenuHold: readSubmenuHold(),
+      fluidMotion: readBoolFlag(FLUID_MOTION_KEY),
+      ambientBreathe: readBoolFlag(AMBIENT_BREATHE_KEY),
+      liquidMotion: readBoolFlag(LIQUID_MOTION_KEY),
+      edgeFlow: readBoolFlag(EDGE_FLOW_KEY),
+      uiMotion: readBoolFlag(UI_MOTION_KEY),
       menuOpacity: readSetting('menuOpacity'),
       wallpaperBlur: readSetting('wallpaperBlur'),
       wallpaperFrost: readSetting('wallpaperFrost'),
@@ -1430,6 +1470,7 @@ export class AquaLayer {
       hintColor: readStringSetting('hintColor'),
       blurChat: readSetting('blurChat'),
       blurPages: readSetting('blurPages'),
+      blurMenu: readSetting('blurMenu'),
       hintWeightSidebar: readSetting('hintWeightSidebar'),
       hintOpacitySidebar: readSetting('hintOpacitySidebar'),
       hintColorSidebar: readStringSetting('hintColorSidebar'),
@@ -1505,6 +1546,7 @@ export class AquaLayer {
         GLASS_SPLIT_MARKER,
         BG_SOURCE_SPLIT_MARKER,
         REGION_FOLLOW_MARKER,
+        MENU_OPACITY_MIGRATION_MARKER,
       ])
       const drop: string[] = []
       for (let i = 0; i < localStorage.length; i += 1) {
@@ -1876,21 +1918,52 @@ export class AquaLayer {
     if (this.enabled) this.scheduleApply()
   }
 
+  /** Fluid board animation (off → static frame, no shader loop). */
+  setFluidMotion(value: boolean): void {
+    if (value === this.settings.fluidMotion) return
+    this.settings.fluidMotion = value
+    writeBoolFlag(FLUID_MOTION_KEY, value)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Ambient gradient breathing animation. */
+  setAmbientBreathe(value: boolean): void {
+    if (value === this.settings.ambientBreathe) return
+    this.settings.ambientBreathe = value
+    writeBoolFlag(AMBIENT_BREATHE_KEY, value)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Liquid capsule travel and refraction on selection changes. */
+  setLiquidMotion(value: boolean): void {
+    if (value === this.settings.liquidMotion) return
+    this.settings.liquidMotion = value
+    writeBoolFlag(LIQUID_MOTION_KEY, value)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Continuous edge-light flow on selected pills / sidebar rows. */
+  setEdgeFlow(value: boolean): void {
+    if (value === this.settings.edgeFlow) return
+    this.settings.edgeFlow = value
+    writeBoolFlag(EDGE_FLOW_KEY, value)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Short UI transitions (category flow-in, jelly chips, dialog entrance). */
+  setUiMotion(value: boolean): void {
+    if (value === this.settings.uiMotion) return
+    this.settings.uiMotion = value
+    writeBoolFlag(UI_MOTION_KEY, value)
+    if (this.enabled) this.scheduleApply()
+  }
+
   /** Set the submenu surface opacity (0-100). */
   setMenuOpacity(value: number): void {
     const next = clampSetting('menuOpacity', value)
     if (next === this.settings.menuOpacity) return
     this.settings.menuOpacity = next
     writeSetting('menuOpacity', next)
-    if (this.enabled) this.scheduleApply()
-  }
-
-  /** Set the submenu click-hold flag (hover-opened submenus survive a click). */
-  setSubmenuHold(value: boolean): void {
-    if (value === this.settings.submenuHold) return
-    this.settings.submenuHold = value
-    writeSubmenuHold(value)
-    this.syncSubmenuHold()
     if (this.enabled) this.scheduleApply()
   }
 
@@ -2118,6 +2191,15 @@ export class AquaLayer {
     if (next === this.settings.blurPages) return
     this.settings.blurPages = next
     writeSetting('blurPages', next)
+    if (this.enabled) this.scheduleApply()
+  }
+
+  /** Set the submenu/popup glass blur radius (px); -1 follows the global blur. */
+  setBlurMenu(value: number): void {
+    const next = clampSetting('blurMenu', value)
+    if (next === this.settings.blurMenu) return
+    this.settings.blurMenu = next
+    writeSetting('blurMenu', next)
     if (this.enabled) this.scheduleApply()
   }
 
@@ -2680,6 +2762,13 @@ export class AquaLayer {
     // Conversation-area blur split + per-region explanatory text.
     style.setProperty('--dsh-aqua-blur-chat', `${this.settings.blurChat}px`)
     style.setProperty('--dsh-aqua-blur-pages', `${this.settings.blurPages}px`)
+    // Popups follow the global glass blur by default; a negative setting means
+    // "follow" and resolves to the live blur value, so moving 玻璃模糊度 still
+    // carries every menu along until the user picks a custom radius.
+    style.setProperty(
+      '--dsh-aqua-blur-menu',
+      `${this.settings.blurMenu < 0 ? this.settings.blur : this.settings.blurMenu}px`,
+    )
     for (const region of REGIONS) {
       const fields = REGION_HINT_FIELDS[region]
       // An untouched region follows the global knobs (see resolveRegionHint);
@@ -2732,8 +2821,17 @@ export class AquaLayer {
 
     document.documentElement.toggleAttribute(SPOTLIGHT_ATTRIBUTE, this.settings.spotlight)
 
-    // Interaction shim, not a style.
-    this.syncSubmenuHold()
+    // Independent motion switches. Off writes an `off` gate attribute the CSS
+    // and the JS controllers read; on removes it so the default CSS applies.
+    const motionGate = (name: string, on: boolean): void => {
+      if (on) document.documentElement.removeAttribute(name)
+      else document.documentElement.setAttribute(name, 'off')
+    }
+    motionGate('data-dsh-aqua-fluid-motion', this.settings.fluidMotion)
+    motionGate('data-dsh-aqua-liquid-motion', this.settings.liquidMotion)
+    motionGate('data-dsh-aqua-edge-flow', this.settings.edgeFlow)
+    motionGate('data-dsh-aqua-ui-motion', this.settings.uiMotion)
+    motionGate('data-dsh-aqua-breathe', this.settings.ambientBreathe)
 
     // Backdrop source: flip the ambient container between fluid and wallpaper.
     const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')
@@ -2905,7 +3003,15 @@ export class AquaLayer {
     // scheduleApply), so a missed Appearance notification is corrected on the
     // very next pass instead of waiting for a knob drag to force a palette
     // refresh. Idempotent: setParams only swaps the parameter object.
+    this.syncFluidPower()
     this.applyFluidPalettes()
+  }
+
+  /** Power the fluid loop only while it is both enabled and on screen. */
+  private syncFluidPower(): void {
+    if (this.mainFluid === undefined) return
+    this.mainFluid.setAnimated(this.settings.fluidMotion)
+    this.mainFluid.setVisible(this.settings.background === 'fluid')
   }
 
   /** The wallpaper plays as a plain <video> element (the browser's own
@@ -2946,7 +3052,6 @@ export class AquaLayer {
     this.startSpotlightFeed()
     this.syncWhale()
     this.syncMesh()
-    this.syncSubmenuHold()
   }
 
   /**
@@ -3101,6 +3206,13 @@ export class AquaLayer {
     document.documentElement.removeAttribute('data-dsh-float')
     document.documentElement.removeAttribute('data-dsh-aqua-wallpaper')
     document.documentElement.removeAttribute('data-dsh-aqua-media')
+    for (const gate of [
+      'data-dsh-aqua-fluid-motion',
+      'data-dsh-aqua-liquid-motion',
+      'data-dsh-aqua-edge-flow',
+      'data-dsh-aqua-ui-motion',
+      'data-dsh-aqua-breathe',
+    ]) document.documentElement.removeAttribute(gate)
     document.documentElement.removeAttribute(SPOTLIGHT_ATTRIBUTE)
     this.spotlightDisposer?.()
     this.spotlightDisposer = undefined
@@ -3129,9 +3241,6 @@ export class AquaLayer {
     this.releaseImageObjectUrl()
     this.seamDisposer?.()
     this.seamDisposer = undefined
-    // The click-hold shim is behaviour, not paint — release it with the layer
-    // (see syncSubmenuHold). `enabled` is already false here.
-    this.syncSubmenuHold()
   }
 
   /** Attach the fluid shader and the interaction feeds. */
@@ -3155,6 +3264,7 @@ export class AquaLayer {
           main: this.mainFluid,
           mainCanvas,
         })
+        this.syncFluidPower()
       }
     } catch {
       // A GPU / driver failure must never take the glass theme down with it:
@@ -3225,27 +3335,7 @@ export class AquaLayer {
    *  flip (setEnabled -> unmount) releases them too, so this is the
    *  belt-and-braces path that must stay idempotent. */
   dispose(): void {
-    this.submenuHoldDisposer?.()
-    this.submenuHoldDisposer = undefined
-  }
-
-  /**
-   * Attach or drop the submenu click-hold shim (idempotent).
-   *
-   * Gated on the layer being ON as well as on the knob, because the shim
-   * changes behaviour, not paint: it swallows exactly one click on every
-   * expandable row in the app. Left armed while the theme is off it would keep
-   * rewriting click handling with no visible cause — and with no way to opt
-   * out, since the panel hides its knobs while disabled. "Off == the stock UI"
-   * has to cover behaviour too.
-   */
-  private syncSubmenuHold(): void {
-    if (this.enabled && this.settings.submenuHold) {
-      if (this.submenuHoldDisposer === undefined) this.submenuHoldDisposer = startSubmenuHold()
-      return
-    }
-    this.submenuHoldDisposer?.()
-    this.submenuHoldDisposer = undefined
+    /* Every owned loop/observer is released by the enabler's teardown. */
   }
 
   /** Attach the cursor-spotlight pointer feeds (idempotent per mount). */

@@ -171,7 +171,7 @@ function ensureLensFilter(): boolean {
  * @param target - element whose static active pill stays hidden until the capsule settles.
  */
 export function playLiquidIndicator(from: LiquidAnchor, to: LiquidAnchor, target?: Element | null): void {
-  if (prefersReducedMotion()) {
+  if (prefersReducedMotion() || document.documentElement.getAttribute('data-dsh-aqua-liquid-motion') === 'off') {
     target?.removeAttribute(TARGET_ATTR)
     return
   }

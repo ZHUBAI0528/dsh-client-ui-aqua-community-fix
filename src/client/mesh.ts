@@ -119,7 +119,10 @@ export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig =
 
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(hover: none), (pointer: coarse)').matches
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  // Dot grid lines are sub-pixel hairlines; 1.25x keeps them crisp while
+  // halving the backing store versus 2x on HiDPI screens (~59MB → ~23MB at
+  // 2560×1440).
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.25)
   let dots: Dot[] = []
   let cols = 0
   let rows = 0
@@ -218,6 +221,10 @@ export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig =
     }
     ctx.strokeStyle = `${ink().line}${lineAlpha()})`
     ctx.lineWidth = 0.7
+    // Batch the whole lattice into two stroke calls (horizontal + vertical)
+    // instead of one beginPath/stroke per edge: ~900 GPU draw calls per frame
+    // collapse to 2, which is what low-end machines actually choked on.
+    ctx.beginPath()
     for (let ry = 0; ry < rows; ry++) {
       for (let rx = 0; rx < cols - 1; rx++) {
         const a = dots[ry * cols + rx]
@@ -228,10 +235,8 @@ export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig =
         if (dist < MIN_LINE_DIST) continue
         const ux = dx / dist
         const uy = dy / dist
-        ctx.beginPath()
         ctx.moveTo(a.x + LINE_GAP * ux, a.y + LINE_GAP * uy)
         ctx.lineTo(b.x - LINE_GAP * ux, b.y - LINE_GAP * uy)
-        ctx.stroke()
       }
     }
     for (let ry = 0; ry < rows - 1; ry++) {
@@ -244,12 +249,11 @@ export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig =
         if (dist < MIN_LINE_DIST) continue
         const ux = dx / dist
         const uy = dy / dist
-        ctx.beginPath()
         ctx.moveTo(a.x + LINE_GAP * ux, a.y + LINE_GAP * uy)
         ctx.lineTo(b.x - LINE_GAP * ux, b.y - LINE_GAP * uy)
-        ctx.stroke()
       }
     }
+    ctx.stroke()
     ctx.fillStyle = `${ink().dot}${dotAlpha()})`
     for (const dot of dots) {
       let r = dotRadius()
@@ -279,29 +283,27 @@ export function mountMesh(host: HTMLElement, dark: boolean, config: MeshConfig =
     resize()
     ctx.clearRect(0, 0, w, h)
     const c = ink()
-    ctx.strokeStyle = `${c.line}${LINE_ALPHA})`
+    ctx.strokeStyle = `${c.line}${lineAlpha()})`
     ctx.lineWidth = 0.7
+    ctx.beginPath()
     for (let ry = 0; ry < rows; ry++) {
       for (let rx = 0; rx < cols - 1; rx++) {
         const a = dots[ry * cols + rx]
         const b = dots[ry * cols + rx + 1]
-        ctx.beginPath()
         ctx.moveTo(a.x + LINE_GAP, a.y)
         ctx.lineTo(b.x - LINE_GAP, b.y)
-        ctx.stroke()
       }
     }
     for (let ry = 0; ry < rows - 1; ry++) {
       for (let rx = 0; rx < cols; rx++) {
         const a = dots[ry * cols + rx]
         const b = dots[(ry + 1) * cols + rx]
-        ctx.beginPath()
         ctx.moveTo(a.x, a.y + LINE_GAP)
         ctx.lineTo(b.x, b.y - LINE_GAP)
-        ctx.stroke()
       }
     }
-    ctx.fillStyle = `${c.dot}${DOT_ALPHA})`
+    ctx.stroke()
+    ctx.fillStyle = `${c.dot}${dotAlpha()})`
     const r = dotRadius()
     for (const dot of dots) ctx.fillRect(dot.x - r, dot.y - r, r * 2, r * 2)
   }

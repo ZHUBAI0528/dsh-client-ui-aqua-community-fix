@@ -94,7 +94,11 @@ export function apply(ctx: ClientContext): void {
       textHalo: s.textHalo,
       spotlight: s.spotlight,
       spotlightSource: s.spotlightSource,
-      submenuHold: s.submenuHold,
+      fluidMotion: s.fluidMotion,
+      ambientBreathe: s.ambientBreathe,
+      liquidMotion: s.liquidMotion,
+      edgeFlow: s.edgeFlow,
+      uiMotion: s.uiMotion,
       menuOpacity: s.menuOpacity,
       chatAlpha: s.chatAlpha,
       wallpaperBlur: s.wallpaperBlur,
@@ -132,6 +136,7 @@ export function apply(ctx: ClientContext): void {
       hintColor: s.hintColor,
       blurChat: s.blurChat,
       blurPages: s.blurPages,
+      blurMenu: s.blurMenu,
       hintWeightSidebar: s.hintWeightSidebar,
       hintOpacitySidebar: s.hintOpacitySidebar,
       hintWeightHeader: s.hintWeightHeader,
@@ -283,8 +288,24 @@ export function apply(ctx: ClientContext): void {
         layer.setSpotlightSource(spotlightSource)
         sync()
       },
-      setSubmenuHold: (submenuHold) => {
-        layer.setSubmenuHold(submenuHold)
+      setFluidMotion: (fluidMotion) => {
+        layer.setFluidMotion(fluidMotion)
+        sync()
+      },
+      setAmbientBreathe: (ambientBreathe) => {
+        layer.setAmbientBreathe(ambientBreathe)
+        sync()
+      },
+      setLiquidMotion: (liquidMotion) => {
+        layer.setLiquidMotion(liquidMotion)
+        sync()
+      },
+      setEdgeFlow: (edgeFlow) => {
+        layer.setEdgeFlow(edgeFlow)
+        sync()
+      },
+      setUiMotion: (uiMotion) => {
+        layer.setUiMotion(uiMotion)
         sync()
       },
       setMenuOpacity: (menuOpacity) => {
@@ -406,6 +427,10 @@ export function apply(ctx: ClientContext): void {
       },
       setBlurPages: (value) => {
         layer.setBlurPages(value)
+        sync()
+      },
+      setBlurMenu: (value) => {
+        layer.setBlurMenu(value)
         sync()
       },
       setRegionHintNumber: (region, kind, value) => {

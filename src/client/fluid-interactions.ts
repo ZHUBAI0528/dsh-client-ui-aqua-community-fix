@@ -37,6 +37,7 @@ export function attachFluidInteractions(targets: FluidTargets): () => void {
   const ripples = new Set<number>()
 
   const stirButton = (button: HTMLButtonElement, strength: number): void => {
+    if (document.documentElement.getAttribute('data-dsh-aqua-fluid-motion') === 'off') return
     const now = performance.now()
     const previous = lastStir.get(button) ?? 0
     if (now - previous < 160) return
@@ -49,6 +50,7 @@ export function attachFluidInteractions(targets: FluidTargets): () => void {
   /** Slow radial ripple: a ring of gentle outward stirs expanding from the
    *  click point. Radius eases from zero so the influence creeps outward. */
   const ripple = (cx: number, cy: number): void => {
+    if (document.documentElement.getAttribute('data-dsh-aqua-fluid-motion') === 'off') return
     const rect = mainCanvas.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return
     const ux = (cx - rect.left) / rect.width
@@ -58,6 +60,7 @@ export function attachFluidInteractions(targets: FluidTargets): () => void {
     const maxRadius = 120
     const count = 8
     const step = (): void => {
+      if (document.documentElement.getAttribute('data-dsh-aqua-fluid-motion') === 'off') return
       const t = performance.now() - start
       if (t > duration) return
       const k = t / duration

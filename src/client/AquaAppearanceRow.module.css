@@ -540,6 +540,11 @@ body[data-ds-dark-theme] .segChipActive {
   }
 }
 
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .toggleOn,
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .segChipActive {
+  animation: none;
+}
+
 .segIcon {
   display: none;
   font-size: 13px;
@@ -1740,6 +1745,10 @@ body[data-ds-dark-theme] .tabCardActive:hover {
   .tabCardActive {
     animation: none;
   }
+}
+
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .tabCardActive {
+  animation: none;
 }
 
 /* Weight pickers read as glass, not as native chrome: kill the platform

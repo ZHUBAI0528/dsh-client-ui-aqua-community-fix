@@ -454,7 +454,16 @@ export interface AquaPanelContentInjected {
   setSpotlight: (value: boolean) => void
   /** Pick the spotlight glow colour source (fluid hue / palette accent). */
   setSpotlightSource: (value: 'fluid' | 'palette') => void
-  setSubmenuHold: (value: boolean) => void
+  /** Fluid board animation (off = static frame). */
+  setFluidMotion: (value: boolean) => void
+  /** Ambient gradient breathing animation. */
+  setAmbientBreathe: (value: boolean) => void
+  /** Liquid capsule travel + refraction on selection. */
+  setLiquidMotion: (value: boolean) => void
+  /** Continuous edge-light flow on the selected pill. */
+  setEdgeFlow: (value: boolean) => void
+  /** Short interface transitions (flow-in, jelly, dialog). */
+  setUiMotion: (value: boolean) => void
   setMenuOpacity: (value: number) => void
   setChatAlpha: (value: number) => void
   setWallpaperBlur: (value: number) => void
@@ -511,6 +520,8 @@ export interface AquaPanelContentInjected {
   setBlurChat: (value: number) => void
   /** Menu-page / feature-page blur radius. */
   setBlurPages: (value: number) => void
+  /** Submenu / popup glass blur radius (-1 = follow the global glass blur). */
+  setBlurMenu: (value: number) => void
   /** One region's explanatory-text weight or strength. */
   setRegionHintNumber: (region: 'sidebar' | 'header' | 'chat' | 'composer', kind: 'weight' | 'opacity', value: number) => void
   /** One region's explanatory-text colour preset. */
@@ -549,13 +560,13 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const { t, useStore } = props
   const {
     setBlur, setFrost, setGlassBrightness, setFluidHue, setFluidDepth, setBgBrightness,
-    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSpotlightSource, setSubmenuHold, setMenuOpacity,
+    setBackground, setWallpaper, setVideo, addCustomImage, removeCustomImages, addCustomVideo, removeCustomVideos, setWhale, setCritters, setMesh, setMeshDensity, setMeshScale, setMeshInk, setWhaleSize, setWhaleOpacity, setWhaleInk, setCrittersDensity, setCrittersScale, setCritterInk, setTextHalo, setSpotlight, setSpotlightSource, setFluidMotion, setAmbientBreathe, setLiquidMotion, setEdgeFlow, setUiMotion, setMenuOpacity,
     setWallpaperBlur, setWallpaperFrost, setVideoBlur, setVideoBrightness,
     setFontText, setFontCode, setFontTerminal, setScopeCodeInk, setScopeCodeWeight, setScopeTerminalInk, setScopeTerminalWeight, setFontSizeRole, setLineHeight, setWeightBody, setWeightHeading, setPalette, setPaletteChannel,
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetWeights, resetPalette, resetAll,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
-    setBlurChat, setBlurPages, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
+    setBlurChat, setBlurPages, setBlurMenu, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
   } = props
 
   const blur = useStore(state => state.blur)
@@ -592,7 +603,11 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const textHalo = useStore(state => state.textHalo)
   const spotlight = useStore(state => state.spotlight)
   const spotlightSource = useStore(state => state.spotlightSource)
-  const submenuHold = useStore(state => state.submenuHold)
+  const fluidMotion = useStore(state => state.fluidMotion)
+  const ambientBreathe = useStore(state => state.ambientBreathe)
+  const liquidMotion = useStore(state => state.liquidMotion)
+  const edgeFlow = useStore(state => state.edgeFlow)
+  const uiMotion = useStore(state => state.uiMotion)
   const menuOpacity = useStore(state => state.menuOpacity)
   const wallpaper = useStore(state => state.wallpaper)
   const wallpaperBlur = useStore(state => state.wallpaperBlur)
@@ -630,6 +645,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const hintColor = useStore(state => state.hintColor)
   const blurChat = useStore(state => state.blurChat)
   const blurPages = useStore(state => state.blurPages)
+  const blurMenu = useStore(state => state.blurMenu)
   const hintWeightSidebar = useStore(state => state.hintWeightSidebar)
   const hintOpacitySidebar = useStore(state => state.hintOpacitySidebar)
   const hintColorSidebar = useStore(state => state.hintColorSidebar)
@@ -804,9 +820,9 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
 
   /** Visible sections + their copy. */
   const sections: SectionMeta[] = [
-    { id: 'appearance', label: t('aqua.appearance'), title: t('aqua.appearance'), desc: t('aqua.appearanceSectionDesc'), icon: <IconSun /> },
-    { id: 'glass', label: t('aqua.materialGroup'), title: t('aqua.materialGroup'), desc: t('aqua.glassSectionDesc'), icon: <IconGlass /> },
-    { id: 'background', label: t('aqua.background'), title: t('aqua.background'), desc: t('aqua.backgroundSectionDesc'), icon: <IconImage /> },
+    { id: 'appearance', label: t('aqua.navAppearance'), title: t('aqua.navAppearance'), desc: t('aqua.appearanceSectionDesc'), icon: <IconSun /> },
+    { id: 'glass', label: t('aqua.navGlass'), title: t('aqua.navGlass'), desc: t('aqua.glassSectionDesc'), icon: <IconGlass /> },
+    { id: 'background', label: t('aqua.navBackground'), title: t('aqua.navBackground'), desc: t('aqua.backgroundSectionDesc'), icon: <IconImage /> },
     { id: 'typography', label: t('aqua.navTypography'), title: t('aqua.navTypography'), desc: t('aqua.typographySectionDesc'), icon: <IconType /> },
     { id: 'regions', label: t('aqua.navRegions'), title: t('aqua.navRegions'), desc: t('aqua.regionsSectionDesc'), icon: <IconLayout /> },
     { id: 'decor', label: t('aqua.navDecor'), title: t('aqua.navDecor'), desc: t('aqua.decorSectionDesc'), icon: <IconSparkle /> },
@@ -830,10 +846,8 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     glassBrightnessDark !== 0,
     blurChat !== 14,
     blurPages !== 14,
-    menuOpacity !== 96,
-    submenuHold !== true,
-    spotlight !== true,
-    spotlightSource !== 'fluid',
+    menuOpacity !== 60,
+    blurMenu >= 0,
   ].filter(Boolean).length
   const dirtyBackground = [
     background !== 'fluid',
@@ -852,6 +866,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     videoBlur !== 6,
     videoBrightness !== 45,
     textHalo !== true,
+    fluidMotion !== true,
   ].filter(Boolean).length
   const dirtyRegions = [
     weightBodySidebar !== 0,
@@ -904,6 +919,12 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     meshDensity !== 70,
     meshScale !== 100,
     meshInk !== '',
+    ambientBreathe !== true,
+    liquidMotion !== true,
+    edgeFlow !== true,
+    uiMotion !== true,
+    spotlight !== true,
+    spotlightSource !== 'fluid',
   ].filter(Boolean).length
   const dirtyBySection: Record<PanelSection, boolean> = {
     appearance: dirtyAppearance > 0,
@@ -1216,37 +1237,34 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
               title={t('aqua.menuOpacity')}
               hint={t('aqua.menuOpacityHint')}
               control={<Knob bare label={t('aqua.menuOpacity')} value={menuOpacity} min={0} max={100} step={1} unit="%" onChange={setMenuOpacity} />}
-              reset={<RowReset dirty={menuOpacity !== 96} label={resetLabel} title={resetTitle} onClick={() => { setMenuOpacity(96) }} />}
+              reset={<RowReset dirty={menuOpacity !== 60} label={resetLabel} title={resetTitle} onClick={() => { setMenuOpacity(60) }} />}
             />
             <SettingRow
-              title={t('aqua.submenuHold')}
-              hint={t('aqua.submenuHoldHint')}
-              control={<Switch checked={submenuHold} label={t('aqua.submenuHold')} onChange={setSubmenuHold} />}
-            />
-          </div>
-
-          <div className={s.card}>
-            <div className={s.cardHead}>
-              <div className={s.cardTitle}>{t('aqua.envGroup')}</div>
-              <div className={s.cardNote}>{t('aqua.spotlightColorSource')}</div>
-            </div>
-            <SettingRow
-              title={t('aqua.spotlight')}
-              hint={t('aqua.spotlightHint')}
+              stacked
+              title={t('aqua.blurMenu')}
+              hint={t('aqua.blurMenuHint')}
               control={(
-                <>
+                <div className={s.menuBlurCtl}>
                   <Segmented
-                    label={t('aqua.spotlightColorSource')}
-                    value={spotlightSource}
+                    label={t('aqua.blurMenu')}
+                    value={blurMenu < 0 ? 'follow' : 'custom'}
                     options={[
-                      { id: 'fluid' as const, label: t('aqua.spotlightFluid') },
-                      { id: 'palette' as const, label: t('aqua.spotlightPalette') },
+                      { id: 'follow' as const, label: t('aqua.blurMenuFollow') },
+                      { id: 'custom' as const, label: t('aqua.blurMenuCustom') },
                     ]}
-                    onSelect={setSpotlightSource}
+                    onSelect={(id) => {
+                      if (id === 'follow') setBlurMenu(-1)
+                      else if (blurMenu < 0) setBlurMenu(blur)
+                    }}
                   />
-                  <Switch checked={spotlight} label={t('aqua.spotlight')} onChange={setSpotlight} />
-                </>
+                  {blurMenu >= 0 && (
+                    <span className={s.menuBlurKnob}>
+                      <Knob bare label={t('aqua.blurMenu')} value={blurMenu} min={0} max={40} step={0.5} unit="px" onChange={setBlurMenu} />
+                    </span>
+                  )}
+                </div>
               )}
+              reset={<RowReset dirty={blurMenu >= 0} label={resetLabel} title={resetTitle} onClick={() => { setBlurMenu(-1) }} />}
             />
           </div>
           </section>
@@ -1284,6 +1302,11 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
                   title={t('aqua.fluidDepth')}
                   control={<Knob bare label={t('aqua.fluidDepth')} value={fluidDepth} min={0} max={100} step={1} unit="%" onChange={setFluidDepth} />}
                   reset={<RowReset dirty={fluidDepth !== 25} label={resetLabel} title={resetTitle} onClick={() => { setFluidDepth(25) }} />}
+                />
+                <SettingRow
+                  title={t('aqua.fluidMotion')}
+                  hint={t('aqua.fluidMotionHint')}
+                  control={<Switch checked={fluidMotion} label={t('aqua.fluidMotion')} onChange={setFluidMotion} />}
                 />
               </>
             )}
@@ -1692,13 +1715,18 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
           </section>
         )}
 
-        {/* ===================== 06 装饰与动效 ===================== */}
+        {/* ===================== 06 动效与装饰 ===================== */}
         {section === 'decor' && (
           <section className={`${s.section} ${s.flowIn}`} data-section="decor">
           <div className={s.card}>
             <div className={s.cardHead}>
-              <div className={s.cardTitle}>{t('aqua.decorAmbient')}</div>
+              <div className={s.cardTitle}>{t('aqua.envMotionGroup')}</div>
             </div>
+            <SettingRow
+              title={t('aqua.ambientBreathe')}
+              hint={t('aqua.ambientBreatheHint')}
+              control={<Switch checked={ambientBreathe} label={t('aqua.ambientBreathe')} onChange={setAmbientBreathe} />}
+            />
             <SettingRow
               title={t('aqua.whale')}
               control={<Switch checked={whale} label={t('aqua.whale')} onChange={setWhale} />}
@@ -1794,6 +1822,52 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
                 />
               </>
             )}
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.uiMotionGroup')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.liquidMotion')}
+              hint={t('aqua.liquidMotionHint')}
+              control={<Switch checked={liquidMotion} label={t('aqua.liquidMotion')} onChange={setLiquidMotion} />}
+            />
+            <SettingRow
+              title={t('aqua.edgeFlow')}
+              hint={t('aqua.edgeFlowHint')}
+              control={<Switch checked={edgeFlow} label={t('aqua.edgeFlow')} onChange={setEdgeFlow} />}
+            />
+            <SettingRow
+              title={t('aqua.uiMotion')}
+              hint={t('aqua.uiMotionHint')}
+              control={<Switch checked={uiMotion} label={t('aqua.uiMotion')} onChange={setUiMotion} />}
+            />
+          </div>
+
+          <div className={s.card}>
+            <div className={s.cardHead}>
+              <div className={s.cardTitle}>{t('aqua.interactGroup')}</div>
+              <div className={s.cardNote}>{t('aqua.spotlightColorSource')}</div>
+            </div>
+            <SettingRow
+              title={t('aqua.spotlight')}
+              hint={t('aqua.spotlightHint')}
+              control={(
+                <>
+                  <Segmented
+                    label={t('aqua.spotlightColorSource')}
+                    value={spotlightSource}
+                    options={[
+                      { id: 'fluid' as const, label: t('aqua.spotlightFluid') },
+                      { id: 'palette' as const, label: t('aqua.spotlightPalette') },
+                    ]}
+                    onSelect={setSpotlightSource}
+                  />
+                  <Switch checked={spotlight} label={t('aqua.spotlight')} onChange={setSpotlight} />
+                </>
+              )}
+            />
           </div>
           </section>
         )}

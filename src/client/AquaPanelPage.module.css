@@ -192,6 +192,10 @@ body[data-ds-dark-theme] .toggleOn {
   }
 }
 
+:global(html[data-dsh-aqua][data-dsh-aqua-ui-motion='off']) .toggleOn {
+  animation: none;
+}
+
 /* Theme OFF: the glass recipe above has nothing to sit on.
    `--dsh-aqua-rim` / `--dsh-aqua-frost` live on `html[data-dsh-aqua]`, and the
    page falls back to the host's opaque `bg-base`. A 30%-white pill on a white

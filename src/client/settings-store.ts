@@ -70,8 +70,16 @@ export interface AquaRowState {
   spotlight: boolean
   /** Cursor glow colour source: fluid hue or font palette accent. */
   spotlightSource: 'fluid' | 'palette'
-  /** Keep a hover-opened submenu open when the same row is clicked. */
-  submenuHold: boolean
+  /** Fluid board animation (off = static frame). */
+  fluidMotion: boolean
+  /** Ambient gradient breathing animation. */
+  ambientBreathe: boolean
+  /** Liquid glass capsule travel + refraction on selection. */
+  liquidMotion: boolean
+  /** Continuous edge-light flow on selected pills. */
+  edgeFlow: boolean
+  /** Short UI transitions (flow-in, jelly chips, dialogs). */
+  uiMotion: boolean
   /** Submenu/popup surface opacity, 0-100. */
   menuOpacity: number
   /** Chat surface veil, 0-100 (0 = backdrop untouched, 100 = opaque chat slab). */
@@ -136,6 +144,7 @@ export interface AquaRowState {
   hintColor: string
   blurChat: number
   blurPages: number
+  blurMenu: number
   hintWeightSidebar: number
   hintOpacitySidebar: number
   hintWeightHeader: number
@@ -205,7 +214,11 @@ export interface AquaSettingsPayload {
   spotlight: boolean
   /** Cursor glow colour source: fluid hue or font palette accent. */
   spotlightSource: 'fluid' | 'palette'
-  submenuHold: boolean
+  fluidMotion: boolean
+  ambientBreathe: boolean
+  liquidMotion: boolean
+  edgeFlow: boolean
+  uiMotion: boolean
   menuOpacity: number
   chatAlpha: number
   wallpaperBlur: number
@@ -253,6 +266,7 @@ export interface AquaSettingsPayload {
   hintColor: string
   blurChat: number
   blurPages: number
+  blurMenu: number
   hintWeightSidebar: number
   hintOpacitySidebar: number
   hintWeightHeader: number
@@ -316,8 +330,12 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       textHalo: true,
       spotlight: true,
       spotlightSource: 'fluid',
-      submenuHold: true,
-      menuOpacity: 96,
+      fluidMotion: true,
+      ambientBreathe: true,
+      liquidMotion: true,
+      edgeFlow: true,
+      uiMotion: true,
+      menuOpacity: 60,
       chatAlpha: 25,
       wallpaperBlur: 0,
       wallpaperFrost: 0,
@@ -354,6 +372,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       hintColor: '',
       blurChat: 14,
       blurPages: 14,
+      blurMenu: -1,
       hintWeightSidebar: 400,
       hintOpacitySidebar: 92,
       hintWeightHeader: 400,
@@ -407,7 +426,11 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.textHalo = next.textHalo
         d.spotlight = next.spotlight
         d.spotlightSource = next.spotlightSource
-        d.submenuHold = next.submenuHold
+        d.fluidMotion = next.fluidMotion
+        d.ambientBreathe = next.ambientBreathe
+        d.liquidMotion = next.liquidMotion
+        d.edgeFlow = next.edgeFlow
+        d.uiMotion = next.uiMotion
         d.menuOpacity = next.menuOpacity
         d.chatAlpha = next.chatAlpha
         d.wallpaperBlur = next.wallpaperBlur
@@ -444,6 +467,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.hintColor = next.hintColor
         d.blurChat = next.blurChat
         d.blurPages = next.blurPages
+        d.blurMenu = next.blurMenu
         d.hintWeightSidebar = next.hintWeightSidebar
         d.hintOpacitySidebar = next.hintOpacitySidebar
         d.hintWeightHeader = next.hintWeightHeader

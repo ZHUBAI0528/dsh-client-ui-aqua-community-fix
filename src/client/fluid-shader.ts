@@ -205,29 +205,47 @@ export interface FluidShaderHandle {
   setParams: (params: FluidParams) => void
   /** Stir the fluid at normalized coordinates with a velocity burst (wakes). */
   stir: (x: number, y: number, vx: number, vy: number) => void
-  /** Stop the loop and release listeners. */
+  /** Run the simulation; false parks the loop after one static frame. */
+  setAnimated: (animated: boolean) => void
+  /** Keep the board rendering; false stops all GPU work while a wallpaper covers it. */
+  setVisible: (visible: boolean) => void
+  /** Stop the loop and release GL resources. */
   dispose: () => void
 }
 
 /**
+ * Render-pixel budget for the full-screen canvas. A 1920×1080 backing store is
+ * ~2.1M px; beyond that the internal resolution shrinks so 4K / HiDPI viewports
+ * do not allocate a 30-60MB framebuffer and leave the display shader
+ * fill-rate bound on integrated GPUs.
+ */
+const FLUID_PIXEL_BUDGET = 2_400_000
+
+/**
  * Mount the fluid simulation on a canvas and run it until disposed.
+ *
+ * The loop parks itself when the canvas is covered by a wallpaper, the
+ * document is hidden, or 流体波动 is off; the last rendered frame stays as a
+ * static backdrop. Resizing reallocates both flow targets together with the
+ * canvas and dispose() deletes every GL object plus releases the context.
  * @param canvas - full-size canvas element (CSS-sized by the ambient layer).
  * @param params - simulation parameters (site defaults are the natural input).
  * @returns the live handle.
  */
 export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams): FluidShaderHandle {
+  const noop: FluidShaderHandle = {
+    setParams: () => {},
+    stir: () => {},
+    setAnimated: () => {},
+    setVisible: () => {},
+    dispose: () => {},
+  }
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: false,
     powerPreference: 'low-power',
   })
-  if (gl === null) {
-    return {
-      setParams: () => {},
-      stir: () => {},
-      dispose: () => {},
-    }
-  }
+  if (gl === null) return noop
 
   const compile = (type: number, source: string): WebGLShader | null => {
     const shader = gl.createShader(type)
@@ -236,6 +254,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
       console.error('ui-aqua fluid shader:', gl.getShaderInfoLog(shader))
+      gl.deleteShader(shader)
       return null
     }
     return shader
@@ -250,8 +269,12 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.attachShader(program, vertex)
     gl.attachShader(program, frag)
     gl.linkProgram(program)
+    // The linked program keeps its own copy of the compiled code.
+    gl.deleteShader(vertex)
+    gl.deleteShader(frag)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error('ui-aqua fluid link:', gl.getProgramInfoLog(program))
+      gl.deleteProgram(program)
       return null
     }
     return program
@@ -260,11 +283,9 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   const flowProgram = link(FLOW_SHADER)
   const displayProgram = link(DISPLAY_SHADER)
   if (flowProgram === null || displayProgram === null) {
-    return {
-      setParams: () => {},
-      stir: () => {},
-      dispose: () => {},
-    }
+    if (flowProgram !== null) gl.deleteProgram(flowProgram)
+    if (displayProgram !== null) gl.deleteProgram(displayProgram)
+    return noop
   }
 
   const flow = {
@@ -311,24 +332,29 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   }
 
   interface FlowTarget { fbo: WebGLFramebuffer; tex: WebGLTexture }
-  const makeTarget = (width: number, height: number, initial?: Uint8Array): FlowTarget => {
+  const makeTarget = (w: number, h: number, initial: Uint8Array): FlowTarget | null => {
     const tex = gl.createTexture()
-    if (tex === null) throw new Error('ui-aqua fluid: texture allocation failed')
-    gl.bindTexture(gl.TEXTURE_2D, tex)
-    if (initial !== undefined) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, initial)
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    const fbo = gl.createFramebuffer()
+    if (tex === null || fbo === null) {
+      if (tex !== null) gl.deleteTexture(tex)
+      if (fbo !== null) gl.deleteFramebuffer(fbo)
+      return null
     }
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, initial)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    const fbo = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return { fbo, tex }
+  }
+  const deleteTarget = (target: FlowTarget | null): void => {
+    if (target === null) return
+    gl.deleteFramebuffer(target.fbo)
+    gl.deleteTexture(target.tex)
   }
 
   let width = 0
@@ -338,23 +364,50 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
   let flip = false
   let current: FluidParams = { ...params }
   const pointer = { x: 0.5, y: 0.5, smoothX: 0.5, smoothY: 0.5, vx: 0, vy: 0, svx: 0, svy: 0 }
-  const dprCap = Math.min(window.devicePixelRatio || 1, 1.5)
-  width = Math.round(canvas.clientWidth * dprCap)
-  height = Math.round(canvas.clientHeight * dprCap)
-  canvas.width = width
-  canvas.height = height
-  flowWidth = Math.round(width / 4)
-  flowHeight = Math.round(height / 4)
+  let targetA: FlowTarget | null = null
+  let targetB: FlowTarget | null = null
 
-  const initial = new Uint8Array(flowWidth * flowHeight * 4)
-  for (let i = 0; i < flowWidth * flowHeight; i += 1) {
-    initial[4 * i] = 0
-    initial[4 * i + 1] = 128
-    initial[4 * i + 2] = 128
-    initial[4 * i + 3] = 255
+  /** Effective device-pixel ratio after the pixel budget (≥ 0.5). */
+  const effectiveRatio = (): number => {
+    const cssW = Math.max(1, canvas.clientWidth)
+    const cssH = Math.max(1, canvas.clientHeight)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    const full = cssW * cssH * dpr * dpr
+    const scale = full > FLUID_PIXEL_BUDGET ? Math.sqrt(FLUID_PIXEL_BUDGET / full) : 1
+    return Math.max(0.5, dpr * scale)
   }
-  let targetA = makeTarget(flowWidth, flowHeight, initial)
-  let targetB = makeTarget(flowWidth, flowHeight, initial)
+
+  /** (Re)allocate the canvas store and flow targets when the box changed. */
+  const resize = (): void => {
+    const cssW = canvas.clientWidth
+    const cssH = canvas.clientHeight
+    if (cssW < 1 || cssH < 1) return
+    const ratio = effectiveRatio()
+    const nextW = Math.max(1, Math.round(cssW * ratio))
+    const nextH = Math.max(1, Math.round(cssH * ratio))
+    if (nextW === width && nextH === height && targetA !== null) return
+    width = nextW
+    height = nextH
+    canvas.width = width
+    canvas.height = height
+    const nextFlowW = Math.max(1, Math.round(width / 4))
+    const nextFlowH = Math.max(1, Math.round(height / 4))
+    if (nextFlowW === flowWidth && nextFlowH === flowHeight && targetA !== null) return
+    flowWidth = nextFlowW
+    flowHeight = nextFlowH
+    const initial = new Uint8Array(flowWidth * flowHeight * 4)
+    for (let i = 0; i < flowWidth * flowHeight; i += 1) {
+      initial[4 * i] = 0
+      initial[4 * i + 1] = 128
+      initial[4 * i + 2] = 128
+      initial[4 * i + 3] = 255
+    }
+    deleteTarget(targetA)
+    deleteTarget(targetB)
+    targetA = makeTarget(flowWidth, flowHeight, initial)
+    targetB = makeTarget(flowWidth, flowHeight, initial)
+  }
+  resize()
 
   // Site policy: touch devices and Windows skip the mouse feed entirely.
   const coarse = window.matchMedia('(hover: none), (pointer: coarse)').matches
@@ -364,41 +417,38 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     : navigator.userAgent.includes('Windows')
   const onMouseMove = (event: MouseEvent): void => {
     const rect = canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
     pointer.x = (event.clientX - rect.left) / rect.width
     pointer.y = 1 - (event.clientY - rect.top) / rect.height
   }
-  if (!coarse && !windows) window.addEventListener('mousemove', onMouseMove)
+  if (!coarse && !windows) window.addEventListener('mousemove', onMouseMove, { passive: true })
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const start = performance.now()
   let raf = 0
   let previous = 0
+  let disposed = false
+  let animated = !reducedMotion
+  let visible = true
   const step = 1000 / 30
 
-  const frame = (now: number): void => {
-    raf = requestAnimationFrame(frame)
-    if (now - previous < step) return
-    previous = now - ((now - previous) % step)
-
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5)
-    const nextWidth = Math.round(canvas.clientWidth * ratio)
-    const nextHeight = Math.round(canvas.clientHeight * ratio)
-    if (nextWidth !== width || nextHeight !== height) {
-      width = nextWidth
-      height = nextHeight
-      canvas.width = width
-      canvas.height = height
-    }
+  const drawFrame = (now: number, advance: boolean): void => {
+    if (disposed) return
+    resize()
+    if (targetA === null || targetB === null) return
 
     const p = current
     const s = pointer
-    // Extra settle: the site's own decay plus one more damping notch so
-    // injected wakes fade softly instead of snapping.
-    s.svx *= 0.94
-    s.svy *= 0.94
-    s.smoothX += (s.x - s.smoothX) * 0.12
-    s.smoothY += (s.y - s.smoothY) * 0.12
-    s.svx += ((s.x - s.smoothX) * 0.5 - s.svx) * 0.15
-    s.svy += ((s.y - s.smoothY) * 0.5 - s.svy) * 0.15
+    if (advance) {
+      // Extra settle: the site's own decay plus one more damping notch so
+      // injected wakes fade softly instead of snapping.
+      s.svx *= 0.94
+      s.svy *= 0.94
+      s.smoothX += (s.x - s.smoothX) * 0.12
+      s.smoothY += (s.y - s.smoothY) * 0.12
+      s.svx += ((s.x - s.smoothX) * 0.5 - s.svx) * 0.15
+      s.svy += ((s.y - s.smoothY) * 0.5 - s.svy) * 0.15
+    }
 
     const read = flip ? targetA : targetB
     const write = flip ? targetB : targetA
@@ -425,7 +475,7 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, write.tex)
     gl.uniform1i(display.flowmap, 0)
-    const time = (performance.now() - start) * 0.001 * (p.speed / 100)
+    const time = (now - start) * 0.001 * (p.speed / 100)
     gl.uniform1f(display.time, time)
     gl.uniform1f(display.pixelRatio, window.devicePixelRatio || 1)
     gl.uniform2f(display.resolution, width, height)
@@ -452,9 +502,52 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
+  const canRun = (): boolean => !disposed && animated && visible && !document.hidden
+  const stopLoop = (): void => {
+    if (raf !== 0) {
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+  }
+  const redrawIfParked = (): void => {
+    if (disposed || document.hidden || !visible) return
+    if (!animated) drawFrame(performance.now(), false)
+  }
+  const frame = (now: number): void => {
+    raf = 0
+    if (!canRun()) return
+    if (now - previous < step) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
+    previous = now - ((now - previous) % step)
+    drawFrame(now, true)
+    if (canRun()) raf = requestAnimationFrame(frame)
+  }
+  const kick = (): void => {
+    if (!canRun()) {
+      stopLoop()
+      return
+    }
+    if (raf === 0) raf = requestAnimationFrame(frame)
+  }
+  const onVisibility = (): void => {
+    if (document.hidden) stopLoop()
+    else {
+      kick()
+      redrawIfParked()
+    }
+  }
+  document.addEventListener('visibilitychange', onVisibility)
+
+  // Reduced motion: one static frame, loop never starts.
+  if (animated) kick()
+  else drawFrame(performance.now(), false)
+
   const handle: FluidShaderHandle = {
     setParams: (next: FluidParams) => {
       current = { ...next }
+      if (!animated || !canRun()) redrawIfParked()
     },
     stir: (x: number, y: number, vx: number, vy: number) => {
       // Damped stir: the brush glides toward the event point and the
@@ -465,18 +558,45 @@ export function attachFluidShader(canvas: HTMLCanvasElement, params: FluidParams
       pointer.svx += (vx - pointer.svx) * 0.3
       pointer.svy += (vy - pointer.svy) * 0.3
     },
+    setAnimated: (next: boolean) => {
+      const value = next && !reducedMotion
+      if (value === animated) return
+      animated = value
+      if (!animated) {
+        stopLoop()
+        redrawIfParked()
+      } else {
+        kick()
+      }
+    },
+    setVisible: (next: boolean) => {
+      if (next === visible) return
+      visible = next
+      if (!visible) {
+        stopLoop()
+      } else {
+        kick()
+        redrawIfParked()
+      }
+    },
     dispose: () => {
-      cancelAnimationFrame(raf)
+      if (disposed) return
+      disposed = true
+      stopLoop()
       window.removeEventListener('mousemove', onMouseMove)
+      document.removeEventListener('visibilitychange', onVisibility)
+      deleteTarget(targetA)
+      deleteTarget(targetB)
+      targetA = null
+      targetB = null
+      if (quadBuffer !== null) gl.deleteBuffer(quadBuffer)
+      gl.deleteProgram(flowProgram)
+      gl.deleteProgram(displayProgram)
+      // Hand the GPU memory back immediately instead of waiting for GC.
+      const lose = gl.getExtension('WEBGL_lose_context')
+      if (lose !== null) lose.loseContext()
     },
   }
 
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    frame(performance.now())
-    cancelAnimationFrame(raf)
-    return handle
-  }
-
-  raf = requestAnimationFrame(frame)
   return handle
 }
