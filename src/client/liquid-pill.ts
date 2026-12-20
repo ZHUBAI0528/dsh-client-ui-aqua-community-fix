@@ -35,12 +35,32 @@ export interface LiquidAnchor {
 function liveRect(anchor: LiquidAnchor, fallback: LiquidRect): LiquidRect {
   const el = anchor.el
   if (el !== null && el.isConnected) {
-    const r = el.getBoundingClientRect()
+    const r = paddingBoxRect(el)
     if (r.width > 0 && r.height > 0) {
-      return { left: r.left, top: r.top, width: r.width, height: r.height }
+      return r
     }
   }
   return fallback
+}
+
+/**
+ * Box the capsule travels in: the element's padding box, not its border box.
+ *
+ * Host sidebar rows carry `border-inline: var(--dsh-sidebar-paint-inset) solid
+ * transparent` (2.4px per side) and the static pill's edge-flow ring is an
+ * absolutely positioned `::after` with `inset: 0` — so the ring lives in the
+ * padding box while `getBoundingClientRect()` returns the border box. Measuring
+ * the padding box keeps the travelling capsule on the same box as the static
+ * ring (and as the clipped capsule fill), so the handoff does not jump.
+ */
+function paddingBoxRect(el: Element): LiquidRect {
+  const r = el.getBoundingClientRect()
+  const cs = getComputedStyle(el)
+  const bl = parseFloat(cs.borderLeftWidth) || 0
+  const br = parseFloat(cs.borderRightWidth) || 0
+  const bt = parseFloat(cs.borderTopWidth) || 0
+  const bb = parseFloat(cs.borderBottomWidth) || 0
+  return { left: r.left + bl, top: r.top + bt, width: r.width - bl - br, height: r.height - bt - bb }
 }
 
 interface Spring {
@@ -328,8 +348,7 @@ const SIDEBAR_ACTIVE_SELECTOR = [
  */
 export function startSidebarLiquidIndicator(): () => void {
   const readRect = (el: Element): LiquidRect => {
-    const r = el.getBoundingClientRect()
-    return { left: r.left, top: r.top, width: r.width, height: r.height }
+    return paddingBoxRect(el)
   }
   const visible = (el: Element): boolean => {
     const r = el.getBoundingClientRect()

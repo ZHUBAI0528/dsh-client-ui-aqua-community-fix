@@ -970,11 +970,18 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
                   const fromEl = navButtonRefs.current[section]
                   const toEl = navButtonRefs.current[item.id]
                   if (fromEl !== null && toEl !== null) {
-                    const a = fromEl.getBoundingClientRect()
-                    const b = toEl.getBoundingClientRect()
+                    const box = (el: HTMLElement) => {
+                      const r = el.getBoundingClientRect()
+                      const cs = getComputedStyle(el)
+                      const l = parseFloat(cs.borderLeftWidth) || 0
+                      const rr = parseFloat(cs.borderRightWidth) || 0
+                      const t = parseFloat(cs.borderTopWidth) || 0
+                      const b = parseFloat(cs.borderBottomWidth) || 0
+                      return { left: r.left + l, top: r.top + t, width: r.width - l - rr, height: r.height - t - b }
+                    }
                     playLiquidIndicator(
-                      { el: fromEl, rect: { left: a.left, top: a.top, width: a.width, height: a.height } },
-                      { el: toEl, rect: { left: b.left, top: b.top, width: b.width, height: b.height } },
+                      { el: fromEl, rect: box(fromEl) },
+                      { el: toEl, rect: box(toEl) },
                       toEl,
                     )
                   }
