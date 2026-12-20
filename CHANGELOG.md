@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.2 (2026-12-20)
+
+- 修复左侧边栏选中胶囊与边缘流光错位：宿主会话行带左右 2.4px 的透明 `border-inline`（`--dsh-sidebar-paint-inset`）并用 `background-clip: padding-box` 裁剪自身填充；插件的 `background` 简写把 `background-clip` 重置回 `border-box`，胶囊底比 `::after` 光环（位于 padding box）每侧宽 2.4px。现在在简写后重新声明 `background-clip: padding-box`（浅色与深色两处），胶囊底与光环共享同一盒
+- 液态胶囊滑行（`liquid-pill.ts`）与设置页导航同样改按 padding box 量取矩形，滑行终点与静态光环/胶囊不再跳位
+
 ## 2.4.1 (2026-12-18)
 
 - 移除 `package.json` 中指向 `./src/*` 的无效导出（npm 发布包只含 `lib/*`、`cordis.patch.yml` 与 `assets`，不包含源码目录），修复 npm 包 exports 指向缺失文件的问题
