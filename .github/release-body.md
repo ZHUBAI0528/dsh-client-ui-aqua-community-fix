@@ -1,25 +1,25 @@
-## Aqua v2.4.3 — 设置页玻璃模糊度独立设置项
+## Aqua v2.4.4 — 小鱼装饰修复与环境呼吸收窄
 
-- 新增 **设置页玻璃模糊度**（`dsh.ui-aqua.blurSettings`，默认跟随总玻璃模糊度）：设置弹窗的 `backdrop-filter` 改走独立变量 `--dsh-aqua-blur-settings`，不再随「玻璃模糊度」联动；调高总模糊度时设置页不再被一起糊白，可与主页面分别设定（0–40px，0.5 步进）
-- 入口：设置 → 玻璃与弹层 → 页面与弹层 → 「子菜单玻璃模糊度」下方，支持跟随 / 自定义切换与行重置
-- 其它弹窗、面板、菜单的玻璃规则不变
+- 修复 **小鱼颜色** 不生效：小鱼 svg 的 `color` 改为读取 `--dsh-aqua-critter-ink`（未选色时保留默认蓝），选中的墨色会真正应用到鱼身上
+- 修复 **小鱼密度** 变化不明显：装饰场景从 12 个元素扩容到 **48 个**（12 鱼 + 16 气泡 + 20 浮游），密度改为鱼、气泡、浮游三类等比例显隐（鱼保底 1 条）；默认 60% 约 30 个，100% 48 个
+- **环境呼吸** 收窄为流体模式专用：图片与视频模式下自动停用；面板里的开关在这两种模式下置灰不可点，说明文案改为「仅在流体模式下生效；图片与视频模式下自动停用」
 
 ### 升级
 
 ```
-dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.3
+dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.4
 ```
 
 ---
 
-## Aqua v2.4.3 — independent blur for the settings dialog
+## Aqua v2.4.4 — fish decoration fixes and fluid-only ambient breathing
 
-- New **Settings dialog glass blur** knob (`dsh.ui-aqua.blurSettings`, default: follow the global glass blur): the settings dialog's `backdrop-filter` now reads `--dsh-aqua-blur-settings`, so raising the global glass blur no longer washes the settings page out; it can be set separately (0–40px, 0.5 step)
-- Entry: Settings → Glass & popups → Page & popups, right below the submenu blur row; follow / custom toggle and per-row reset
-- All other dialogs, panels and menus are unchanged
+- Fixed **critter ink** not applying: the fish svg `color` now reads `--dsh-aqua-critter-ink` (ship-blue fallback when unset), so the picked ink actually reaches the glyphs
+- Fixed **critter density** feeling inert: the scene grew from 12 to **48** entries (12 fish, 16 bubbles, 20 plankton) and density now reveals each group proportionally (at least one fish stays); 60% ≈ 30 entries, 100% = 48
+- **Ambient breathing** is now fluid-only: disabled automatically on image and video backdrops, its switch is greyed out there, and the hint reads "only available on the fluid backdrop; disabled automatically on image and video backdrops"
 
 ### Upgrade
 
 ```
-dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.3
+dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.4
 ```
