@@ -145,6 +145,7 @@ export interface AquaRowState {
   blurChat: number
   blurPages: number
   blurMenu: number
+  blurSettings: number
   hintWeightSidebar: number
   hintOpacitySidebar: number
   hintWeightHeader: number
@@ -267,6 +268,7 @@ export interface AquaSettingsPayload {
   blurChat: number
   blurPages: number
   blurMenu: number
+  blurSettings: number
   hintWeightSidebar: number
   hintOpacitySidebar: number
   hintWeightHeader: number
@@ -373,6 +375,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
       blurChat: 14,
       blurPages: 14,
       blurMenu: -1,
+      blurSettings: -1,
       hintWeightSidebar: 400,
       hintOpacitySidebar: 92,
       hintWeightHeader: 400,
@@ -468,6 +471,7 @@ export function createAquaRowStore(): EngineStoreHandle<AquaRowState, AquaRowAct
         d.blurChat = next.blurChat
         d.blurPages = next.blurPages
         d.blurMenu = next.blurMenu
+        d.blurSettings = next.blurSettings
         d.hintWeightSidebar = next.hintWeightSidebar
         d.hintOpacitySidebar = next.hintOpacitySidebar
         d.hintWeightHeader = next.hintWeightHeader

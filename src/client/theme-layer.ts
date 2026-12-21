@@ -510,6 +510,8 @@ export interface AquaSettings {
   blurPages: number
   /** Submenu / popup glass blur radius, px (-1 = follow the global glass blur). */
   blurMenu: number
+  /** Settings dialog glass blur radius, px (-1 = follow the global glass blur). */
+  blurSettings: number
   /* Per-region explanatory text: weight / strength / colour, four regions. */
   hintWeightSidebar: number
   hintOpacitySidebar: number
@@ -608,6 +610,7 @@ const SETTINGS_DEFAULTS: AquaSettings = {
   blurChat: 14,
   blurPages: 14,
   blurMenu: -1,
+  blurSettings: -1,
   hintWeightSidebar: 400,
   hintOpacitySidebar: 92,
   hintColorSidebar: '',
@@ -668,6 +671,7 @@ const NUMERIC_KEYS = {
   blurChat: 'dsh.ui-aqua.blurChat',
   blurPages: 'dsh.ui-aqua.blurPages',
   blurMenu: 'dsh.ui-aqua.blurMenu',
+  blurSettings: 'dsh.ui-aqua.blurSettings',
   hintWeightSidebar: 'dsh.ui-aqua.hintWSidebar',
   hintOpacitySidebar: 'dsh.ui-aqua.hintOSidebar',
   hintWeightHeader: 'dsh.ui-aqua.hintWHeader',
@@ -780,7 +784,7 @@ function clampSetting(key: NumericKey, value: number): number {
   // same -100..100 scale, so the two sliders read identically.
   const symmetric = key.startsWith('glassBrightness') || key.startsWith('bgBrightness')
   const max = symmetric ? 100
-    : key === 'blur' || key === 'blurMenu' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
+    : key === 'blur' || key === 'blurMenu' || key === 'blurSettings' || key === 'wallpaperBlur' || key === 'videoBlur' ? 40
     : key === 'frost' || key === 'wallpaperFrost' || key === 'videoBrightness' || key === 'chatAlpha' || key === 'menuOpacity'
       || key === 'meshDensity' || key === 'whaleOpacity' || key === 'crittersDensity' ? 100
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 140
@@ -792,7 +796,7 @@ function clampSetting(key: NumericKey, value: number): number {
     : key.startsWith('weightBody') || key.startsWith('weightHeading') || key.startsWith('hintWeight') ? 800
       : 360
   const min = symmetric ? -100
-    : key === 'blurMenu' ? -1
+    : key === 'blurMenu' || key === 'blurSettings' ? -1
     : key === 'lineHeight' ? 1
     : key === 'meshScale' || key === 'whaleSize' || key === 'crittersScale' ? 60
     : key === 'hintOpacity' ? 40
@@ -1471,6 +1475,7 @@ export class AquaLayer {
       blurChat: readSetting('blurChat'),
       blurPages: readSetting('blurPages'),
       blurMenu: readSetting('blurMenu'),
+      blurSettings: readSetting('blurSettings'),
       hintWeightSidebar: readSetting('hintWeightSidebar'),
       hintOpacitySidebar: readSetting('hintOpacitySidebar'),
       hintColorSidebar: readStringSetting('hintColorSidebar'),
@@ -2203,6 +2208,15 @@ export class AquaLayer {
     if (this.enabled) this.scheduleApply()
   }
 
+  /** Set the settings-dialog glass blur radius (px); -1 follows the global blur. */
+  setBlurSettings(value: number): void {
+    const next = clampSetting('blurSettings', value)
+    if (next === this.settings.blurSettings) return
+    this.settings.blurSettings = next
+    writeSetting('blurSettings', next)
+    if (this.enabled) this.scheduleApply()
+  }
+
   /**
    * Set one region's explanatory-text weight or strength.
    * @param region - layout region key.
@@ -2768,6 +2782,11 @@ export class AquaLayer {
     style.setProperty(
       '--dsh-aqua-blur-menu',
       `${this.settings.blurMenu < 0 ? this.settings.blur : this.settings.blurMenu}px`,
+    )
+    // Settings dialog glass blur: same follow-or-custom contract as popups.
+    style.setProperty(
+      '--dsh-aqua-blur-settings',
+      `${this.settings.blurSettings < 0 ? this.settings.blur : this.settings.blurSettings}px`,
     )
     for (const region of REGIONS) {
       const fields = REGION_HINT_FIELDS[region]

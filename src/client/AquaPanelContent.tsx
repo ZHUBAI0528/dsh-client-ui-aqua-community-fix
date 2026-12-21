@@ -522,6 +522,8 @@ export interface AquaPanelContentInjected {
   setBlurPages: (value: number) => void
   /** Submenu / popup glass blur radius (-1 = follow the global glass blur). */
   setBlurMenu: (value: number) => void
+  /** Settings dialog glass blur radius (-1 = follow the global glass blur). */
+  setBlurSettings: (value: number) => void
   /** One region's explanatory-text weight or strength. */
   setRegionHintNumber: (region: 'sidebar' | 'header' | 'chat' | 'composer', kind: 'weight' | 'opacity', value: number) => void
   /** One region's explanatory-text colour preset. */
@@ -566,7 +568,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     resetFontText, resetFontCode, resetFontSizeRole, resetLineHeight, resetWeights, resetPalette, resetAll,
     setThemePreference,
     setRegionWeight, setHintWeight, setHintOpacity, setHintFont, setHintColor, resetRegionWeights,
-    setBlurChat, setBlurPages, setBlurMenu, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
+    setBlurChat, setBlurPages, setBlurMenu, setBlurSettings, setRegionHintNumber, setRegionHintColor, resetRegionHints, resetRegion, setChatColor,
   } = props
 
   const blur = useStore(state => state.blur)
@@ -646,6 +648,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
   const blurChat = useStore(state => state.blurChat)
   const blurPages = useStore(state => state.blurPages)
   const blurMenu = useStore(state => state.blurMenu)
+  const blurSettings = useStore(state => state.blurSettings)
   const hintWeightSidebar = useStore(state => state.hintWeightSidebar)
   const hintOpacitySidebar = useStore(state => state.hintOpacitySidebar)
   const hintColorSidebar = useStore(state => state.hintColorSidebar)
@@ -848,6 +851,7 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
     blurPages !== 14,
     menuOpacity !== 60,
     blurMenu >= 0,
+    blurSettings >= 0,
   ].filter(Boolean).length
   const dirtyBackground = [
     background !== 'fluid',
@@ -1272,6 +1276,33 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
                 </div>
               )}
               reset={<RowReset dirty={blurMenu >= 0} label={resetLabel} title={resetTitle} onClick={() => { setBlurMenu(-1) }} />}
+            />
+            <SettingRow
+              stacked
+              title={t('aqua.blurSettings')}
+              hint={t('aqua.blurSettingsHint')}
+              control={(
+                <div className={s.menuBlurCtl}>
+                  <Segmented
+                    label={t('aqua.blurSettings')}
+                    value={blurSettings < 0 ? 'follow' : 'custom'}
+                    options={[
+                      { id: 'follow' as const, label: t('aqua.blurSettingsFollow') },
+                      { id: 'custom' as const, label: t('aqua.blurSettingsCustom') },
+                    ]}
+                    onSelect={(id) => {
+                      if (id === 'follow') setBlurSettings(-1)
+                      else if (blurSettings < 0) setBlurSettings(blur)
+                    }}
+                  />
+                  {blurSettings >= 0 && (
+                    <span className={s.menuBlurKnob}>
+                      <Knob bare label={t('aqua.blurSettings')} value={blurSettings} min={0} max={40} step={0.5} unit="px" onChange={setBlurSettings} />
+                    </span>
+                  )}
+                </div>
+              )}
+              reset={<RowReset dirty={blurSettings >= 0} label={resetLabel} title={resetTitle} onClick={() => { setBlurSettings(-1) }} />}
             />
           </div>
           </section>

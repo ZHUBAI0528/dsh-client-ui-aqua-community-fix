@@ -137,6 +137,7 @@ export function apply(ctx: ClientContext): void {
       blurChat: s.blurChat,
       blurPages: s.blurPages,
       blurMenu: s.blurMenu,
+      blurSettings: s.blurSettings,
       hintWeightSidebar: s.hintWeightSidebar,
       hintOpacitySidebar: s.hintOpacitySidebar,
       hintWeightHeader: s.hintWeightHeader,
@@ -431,6 +432,10 @@ export function apply(ctx: ClientContext): void {
       },
       setBlurMenu: (value) => {
         layer.setBlurMenu(value)
+        sync()
+      },
+      setBlurSettings: (value) => {
+        layer.setBlurSettings(value)
         sync()
       },
       setRegionHintNumber: (region, kind, value) => {

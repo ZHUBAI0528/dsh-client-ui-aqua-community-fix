@@ -1762,15 +1762,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   --lc-control-track: var(--dsw-alias-bg-layer-2);
 }
 
-/* 设置页 opens from the left menu, and its blur used to ride 菜单页模糊度
-   (`--dsh-aqua-blur-pages × --dsh-aqua-glass-scale`). A real profile had that
-   knob at 0px, so the whole expression collapsed to `blur(0px)`: the settings
-   sheet drew a translucent fill with NO blur and its content overlapped the
-   page underneath badly enough to be unreadable. It now answers to the
-   玻璃材质 group — 玻璃模糊 1:1, 磨砂度 through the fill above — like every
-   other pane. */
+/* 设置页 opens from the left menu. Its blur now has its own knob —
+   设置页玻璃模糊度 (`--dsh-aqua-blur-settings`, default -1 = follow 玻璃模糊度) —
+   so a high main glass blur no longer washes the settings dialog out. */
 [data-dsh-aqua] body [role='dialog'][data-shortcut-modal='settings'] {
-  backdrop-filter: blur(var(--dsh-aqua-blur, 14px)) saturate(1.04);
+  backdrop-filter: blur(var(--dsh-aqua-blur-settings, var(--dsh-aqua-blur, 14px))) saturate(1.04);
 }
 
 /* ---------- Sidebar selection: translucent glass capsule ----------
