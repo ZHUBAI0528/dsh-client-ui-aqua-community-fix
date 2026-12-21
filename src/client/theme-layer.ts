@@ -2850,7 +2850,12 @@ export class AquaLayer {
     motionGate('data-dsh-aqua-liquid-motion', this.settings.liquidMotion)
     motionGate('data-dsh-aqua-edge-flow', this.settings.edgeFlow)
     motionGate('data-dsh-aqua-ui-motion', this.settings.uiMotion)
-    motionGate('data-dsh-aqua-breathe', this.settings.ambientBreathe)
+    // Breathing only exists on the fluid backdrop: a picture or film backdrop
+    // forces the gate off, matching the CSS allow-list in aqua.css.
+    motionGate(
+      'data-dsh-aqua-breathe',
+      this.settings.ambientBreathe && this.settings.background === 'fluid',
+    )
 
     // Backdrop source: flip the ambient container between fluid and wallpaper.
     const ambient = document.querySelector<HTMLElement>('[data-dsh-aqua-ambient]')

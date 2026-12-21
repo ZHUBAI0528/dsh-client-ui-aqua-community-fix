@@ -496,8 +496,12 @@ html[data-dsh-aqua] [data-conversation-content][data-conversation-region='chat']
     linear-gradient(rgba(0, 0, 0, var(--dsh-aqua-brightness-black, 0)), rgba(0, 0, 0, var(--dsh-aqua-brightness-black, 0)));
 }
 
+/* The wash sits behind the picture/film backdrop, so breathing is a
+   fluid-only effect: allow-list `data-background='fluid'` (written on the
+   ambient by applySettings) instead of relying on the gate alone; image and
+   video pages never animate it. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-dsh-aqua]:not([data-dsh-aqua-breathe='off']) [data-dsh-aqua-ambient]::before {
+  [data-dsh-aqua]:not([data-dsh-aqua-breathe='off']) [data-dsh-aqua-ambient][data-background='fluid']::before {
     animation: dsh-aqua-breathe 9s var(--ds-ease-in-out) infinite alternate;
   }
 }
@@ -648,7 +652,9 @@ html[data-dsh-aqua] [data-conversation-content][data-conversation-region='chat']
 
 [data-dsh-aqua] [data-aqua-critter] {
   position: absolute;
-  color: #7ea4df;
+  /* Fish ink preset (小鱼颜色) rides --dsh-aqua-critter-ink on the ambient
+     container; the fallbacks keep the shipped blues when it is unset. */
+  color: var(--dsh-aqua-critter-ink, #7ea4df);
   opacity: 0.22;
 }
 
@@ -677,13 +683,13 @@ html[data-dsh-aqua-media] [data-aqua-critter='fish-left'] {
 }
 
 [data-dsh-aqua] [data-aqua-critter='bubble'] {
-  color: #a9c6ef;
+  color: var(--dsh-aqua-critter-ink, #a9c6ef);
   opacity: 0;
   animation: dsh-aqua-bubble-rise 9s ease-in infinite;
 }
 
 [data-dsh-aqua] [data-aqua-critter='plankton'] {
-  color: #7ea4df;
+  color: var(--dsh-aqua-critter-ink, #7ea4df);
   animation: dsh-aqua-plankton 5s ease-in-out infinite;
 }
 

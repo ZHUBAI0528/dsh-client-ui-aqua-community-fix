@@ -1763,7 +1763,14 @@ export function AquaPanelContent(props: AquaPanelContentComponentProps) {
             <SettingRow
               title={t('aqua.ambientBreathe')}
               hint={t('aqua.ambientBreatheHint')}
-              control={<Switch checked={ambientBreathe} label={t('aqua.ambientBreathe')} onChange={setAmbientBreathe} />}
+              control={
+                <Switch
+                  checked={background === 'fluid' && ambientBreathe}
+                  disabled={background !== 'fluid'}
+                  label={t('aqua.ambientBreathe')}
+                  onChange={setAmbientBreathe}
+                />
+              }
             />
             <SettingRow
               title={t('aqua.whale')}

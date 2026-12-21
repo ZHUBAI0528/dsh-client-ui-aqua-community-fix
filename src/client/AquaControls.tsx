@@ -204,18 +204,21 @@ export interface SwitchProps {
   label: string
   /** Called with the next state. */
   onChange: (checked: boolean) => void
+  /** Greys the switch out and blocks changes (mode-locked settings). */
+  disabled?: boolean
 }
 
 /** Render a compact glass switch (same sonic language as the jelly pills). */
-export function Switch({ checked, label, onChange }: SwitchProps) {
+export function Switch({ checked, label, onChange, disabled = false }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       className={checked ? `${css.switch} ${css.switchOn}` : css.switch}
-      onClick={() => { onChange(!checked) }}
+      onClick={() => { if (!disabled) onChange(!checked) }}
     >
       <span className={css.switchThumb} aria-hidden="true" />
     </button>

@@ -64,6 +64,51 @@ function plankton(style: string): string {
   return svg('plankton', '0 0 3 3', 3, style, '<circle cx="1.5" cy="1.5" r="1.5" fill="currentColor"/>')
 }
 
+/** Deterministic pseudo-random in [0, 1): the school is generated from fixed
+ *  seeds so every load paints the same scene (no layout churn on startup). */
+function seeded(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+/** School sizes: enough entries that the density knob spans a wide range.
+ *  fish 12 / bubble 16 / plankton 20 (48 total, was 12 — a 0-100 slider over
+ *  12 entries moved less than one element per 5% step, which read as inert). */
+const FISH_COUNT = 12
+const BUBBLE_COUNT = 16
+const PLANKTON_COUNT = 20
+
+function buildSchool(): string[] {
+  const out: string[] = []
+  // Fish: staggered lanes across the viewport, mixed headings and sizes.
+  for (let i = 0; i < FISH_COUNT; i += 1) {
+    const top = 8 + seeded(i * 3 + 1) * 78
+    const left = 4 + seeded(i * 3 + 2) * 82
+    const size = Math.round(12 + seeded(i * 3 + 3) * 22)
+    const duration = (9 + seeded(i * 3 + 4) * 15).toFixed(1)
+    const delay = -(seeded(i * 3 + 5) * 20).toFixed(1)
+    const style = `top:${top.toFixed(1)}%;left:${left.toFixed(1)}%;animation-duration:${duration}s;animation-delay:${delay}s`
+    out.push(i % 3 === 1 ? fishLeft(style, size) : fish(style, size))
+  }
+  // Bubbles: clusters in the lower band, rising at mixed tempos.
+  for (let i = 0; i < BUBBLE_COUNT; i += 1) {
+    const bottom = 3 + seeded(i * 4 + 101) * 14
+    const left = 5 + seeded(i * 4 + 102) * 86
+    const size = Math.round(4 + seeded(i * 4 + 103) * 5)
+    const duration = (7 + seeded(i * 4 + 104) * 7).toFixed(1)
+    const delay = (seeded(i * 4 + 105) * 10).toFixed(1)
+    out.push(bubble(`bottom:${bottom.toFixed(1)}%;left:${left.toFixed(1)}%;animation-duration:${duration}s;animation-delay:${delay}s`, size))
+  }
+  // Plankton: scattered twinkles across the whole field.
+  for (let i = 0; i < PLANKTON_COUNT; i += 1) {
+    const top = 8 + seeded(i * 3 + 201) * 82
+    const left = 4 + seeded(i * 3 + 202) * 90
+    const delay = -(seeded(i * 3 + 203) * 5).toFixed(1)
+    out.push(plankton(`top:${top.toFixed(1)}%;left:${left.toFixed(1)}%;animation-delay:${delay}s`))
+  }
+  return out
+}
+
 /**
  * The complete ambient scene markup: one fixed, click-transparent container
  * the layer prepends to <body> while enabled and removes on disable. The
@@ -71,18 +116,7 @@ function plankton(style: string): string {
  */
 export const AMBIENT_SCENE = [
   '<canvas data-dsh-aqua-fluid-canvas></canvas>',
-  fish('top:22%;left:58%;animation-duration:9s', 30),
-  fishLeft('top:36%;left:10%;animation-duration:14s;animation-delay:-4s', 20),
-  fish('top:64%;left:76%;animation-duration:19s;animation-delay:-9s;opacity:0.55', 14),
-  bubble('bottom:8%;left:9%;animation-duration:8s', 7),
-  bubble('bottom:5%;left:13%;animation-duration:10s;animation-delay:2.5s', 5),
-  bubble('bottom:10%;left:17%;animation-duration:9s;animation-delay:5s', 6),
-  bubble('bottom:9%;left:82%;animation-duration:11s;animation-delay:1.5s', 8),
-  bubble('bottom:6%;left:87%;animation-duration:8s;animation-delay:4s', 5),
-  plankton('top:14%;left:42%;animation-delay:-1s'),
-  plankton('top:32%;left:70%;animation-delay:-3s'),
-  plankton('top:72%;left:18%;animation-delay:-2s'),
-  plankton('top:56%;left:86%;animation-delay:-4s'),
+  ...buildSchool(),
 ].join('')
 
 /** Build the ambient container element (or reuse an existing one). */
@@ -136,7 +170,7 @@ export function removePageFades(): void {
 
 /** Decor knobs the theme layer drives; every field defaults to the shipped look. */
 export interface CritterConfig {
-  /** How much of the school to keep, 0-100 (the three fish always stay). */
+  /** How much of the school to keep, 0-100 (whole school; at least one fish stays). */
   density?: number
   /** Size multiplier for every critter (1 = shipped). */
   scale?: number
@@ -149,9 +183,19 @@ export interface CritterConfig {
  *
  * Sizes are baked into each `<svg width>` when the scene is built, so scaling
  * rewrites that attribute from the value remembered on the first pass (the
- * height follows the viewBox). Density hides the trailing bubbles and plankton
- * rather than rebuilding the markup: the fluid canvas lives in the same
- * container and must not be re-created underneath the shader.
+ * height follows the viewBox). Density hides the trailing critters rather than
+ * rebuilding the markup: the fluid canvas lives in the same container and must
+ * not be re-created underneath the shader.
+ *
+ * Density scales each kind proportionally (fish / bubbles / plankton) so the
+ * knob visibly changes the whole school across its entire range. The scene
+ * holds 48 entries (12 fish, 16 bubbles, 20 plankton); 60% default shows
+ * ~8 fish / 10 bubbles / 12 plankton, 0% keeps a single fish, 100% shows all.
+ *
+ * Ink rides a `--dsh-aqua-critter-ink` custom property on the ambient container
+ * (the CSS reads it with a shipped-colour fallback). Assigning `color` to the
+ * ambient did nothing: each `<svg data-aqua-critter>` declares its own `color`
+ * in the stylesheet, so the inherited value never reached the glyph.
  *
  * @param config - the knobs to apply.
  */
@@ -160,17 +204,36 @@ export function applyCritterConfig(config: CritterConfig): void {
   if (ambient === null) return
   const items = [...ambient.querySelectorAll<SVGElement>('[data-aqua-critter]')]
   const density = Math.min(100, Math.max(0, config.density ?? 100))
-  // The first three entries are the fish: a school keeps them at any density.
-  const keep = 3 + Math.round((density / 100) * Math.max(0, items.length - 3))
+  // Per-kind proportional reveal: density scales fish, bubbles and plankton
+  // TOGETHER (all three groups grow/shrink with the knob), so the whole range
+  // is visibly different. Fish always keep at least one (0% = a lone fish);
+  // the tiny groups drop out cleanly at 0%.
   const scale = config.scale ?? 1
-  items.forEach((item, index) => {
-    item.style.display = index < keep ? '' : 'none'
+  const groups = new Map<string, SVGElement[]>()
+  for (const item of items) {
+    const raw = item.dataset.aquaCritter ?? 'fish'
+    const kind = raw === 'fish' || raw === 'fish-left' ? 'fish' : raw
+    const list = groups.get(kind)
+    if (list === undefined) groups.set(kind, [item])
+    else list.push(item)
+  }
+  const keepFor = (kind: string, count: number): number => {
+    if (kind === 'fish') return Math.max(1, Math.ceil((density / 100) * count))
+    return Math.ceil((density / 100) * count)
+  }
+  for (const [kind, list] of groups) {
+    const keep = keepFor(kind, list.length)
+    list.forEach((item, index) => {
+      item.style.display = index < keep ? '' : 'none'
+    })
+  }
+  items.forEach((item) => {
     const base = Number(item.dataset.dshAquaBaseWidth ?? item.getAttribute('width') ?? 0)
     if (base > 0) {
       if (item.dataset.dshAquaBaseWidth === undefined) item.dataset.dshAquaBaseWidth = String(base)
       item.setAttribute('width', String(Math.round(base * scale)))
     }
   })
-  if (config.ink === undefined || config.ink === '') ambient.style.removeProperty('color')
-  else ambient.style.color = config.ink
+  if (config.ink === undefined || config.ink === '') ambient.style.removeProperty('--dsh-aqua-critter-ink')
+  else ambient.style.setProperty('--dsh-aqua-critter-ink', config.ink)
 }

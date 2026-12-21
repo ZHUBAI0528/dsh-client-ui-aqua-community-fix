@@ -2115,6 +2115,16 @@ body[data-ds-dark-theme] .switchOn {
 .switch:hover {
   border-color: color-mix(in srgb, #b9dcff 55%, transparent);
 }
+/* Mode-locked switch (环境呼吸 outside the fluid backdrop): dim it and drop
+   the pointer affordance. */
+.switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 12%);
+}
+.switch:disabled:hover {
+  border-color: color-mix(in srgb, #fff calc(18% * var(--dsh-aqua-frost, 1)), transparent);
+}
 @media (prefers-reduced-motion: reduce) {
   .switch,
   .switchThumb {
