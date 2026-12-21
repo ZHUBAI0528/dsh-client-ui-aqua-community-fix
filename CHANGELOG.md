@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.3 (2026-12-21)
+
+- 新增设置项 **设置页玻璃模糊度**（`dsh.ui-aqua.blurSettings`，默认跟随总玻璃模糊度）：设置弹窗的 `backdrop-filter` 改走独立变量 `--dsh-aqua-blur-settings`，不再随「玻璃模糊度」联动；高模糊度下设置页不再被一起糊白，可与主页面分别设定（0–40px，0.5 步进）
+- 面板入口：「玻璃与弹层 → 页面与弹层」内「子菜单玻璃模糊度」下方，支持跟随 / 自定义切换与行重置
+- 其余弹窗、面板、菜单的玻璃规则不变
+
 ## 2.4.2 (2026-12-20)
 
 - 修复左侧边栏选中胶囊与边缘流光错位：宿主会话行带左右 2.4px 的透明 `border-inline`（`--dsh-sidebar-paint-inset`）并用 `background-clip: padding-box` 裁剪自身填充；插件的 `background` 简写把 `background-clip` 重置回 `border-box`，胶囊底比 `::after` 光环（位于 padding box）每侧宽 2.4px。现在在简写后重新声明 `background-clip: padding-box`（浅色与深色两处），胶囊底与光环共享同一盒
