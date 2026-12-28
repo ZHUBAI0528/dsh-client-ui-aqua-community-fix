@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.6 (2026-12-28)
+
+- 修复 **DSH 0.4.0 底部状态栏宽度不匹配输入框**：宿主 `InputBar.module.css` 在 `.dock` 与卡片控件行把 `--dsh-chat-content-width` / `--dsh-composer-card-max-width` 重置为 `initial`，导致 dock 的 `max-width` 失效被拉满到整行。改用插件自有宽度别名 `--dsh-aqua-composer-card-max-width`（卡片与状态栏共用同一计算值），宽度与输入卡精确对齐
+- 修复 **DSH 0.4.0 状态栏底部像素亮边发糊/断线**：底部缝带原以 `top: dockRect.bottom - 1` 压进 dock 1px，而缝带位于根层叠上下文（z-index 7），压在中心列（`z-index: 0`）内的 dock 上方，backdrop-filter 把 1px 底边高光糊成约 4px 软带；缝带改为从 `dockRect.bottom` 起画、高度严格等于下方间隙。同时给 dock `::before` 补回只画左/右/下三条外边缘的 rim（浅/深两套），与输入卡同配方
+- 修复 **切换会话偶发整个主界面（含左侧栏）向左偏移、点击右侧栏按钮才恢复**：目标会话右侧栏收起时，其面板仍挂载并按收起规则 `translateX(面板宽)` 将 dock 标签推到视口右外；dockkit 的 `useActiveChipInView` 对活动标签调 `scrollIntoView({inline:'nearest'})`，跳过 `overflow: clip` 的面板后把 `overflow: hidden` 的 `.frame`（仍是可编程横向滚动容器）横向滚动（实测 `scrollLeft` 增加 161px，`scrollWidth` 增量等于面板宽），拖拽整块网格左移。为 `[data-dsh-frame]` 增加 `overflow-x: clip`（`overflow-y` 仍为 `hidden`），保持相同裁切盒与视觉的同时移除其横向滚动容器身份，从机制上杜绝 `scrollIntoView`/聚焦显露导致的横向偏移
+
 ## 2.4.5 (2026-12-28)
 
 - 适配 **DSH 0.4.0**：`package.json` 的 `engines.dsh` 上限取消（`>=0.2.1-0 <0.4.0-0` → `>=0.2.1-0`），6 个 `@deepseek-ai/dsh-*` peerDependencies 范围同步去掉 `<0.4.0-0` 上限；已在 DSH 0.4.0-rc.1 桌面端验证可正常加载

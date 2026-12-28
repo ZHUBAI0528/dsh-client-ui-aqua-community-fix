@@ -1,25 +1,29 @@
-## Aqua v2.4.5 — 适配 DSH 0.4.0
+## Aqua v2.4.6 — DSH 0.4.0 状态栏对齐与会话切换左移修复
 
-- 版本声明上限取消：`package.json` 的 `engines.dsh` 由 `>=0.2.1-0 <0.4.0-0` 放宽为 `>=0.2.1-0`，6 个 `@deepseek-ai/dsh-*` peerDependencies 同步去掉 `<0.4.0-0` 上限
-- 已在 **DSH 0.4.0-rc.1** 桌面端验证可正常加载；0.2.x / 0.3.x / 0.4.x 整条版本线均放行（超过已实测版本的新大版本属未验证，升级前建议备份 profile）
-- README 兼容性说明与 `tests/package.test.ts` 断言同步更新
+### 修复内容
+
+- **底部状态栏宽度与输入框一致**：DSH 0.4.0 的 `InputBar.module.css` 在 `.dock` 与卡片控件行将 `--dsh-chat-content-width` / `--dsh-composer-card-max-width` 重置为 `initial`，使状态栏 `max-width` 失效并拉伸至整行宽度。现改用插件自有变量 `--dsh-aqua-composer-card-max-width`，状态栏与输入卡始终共用同一宽度轴
+- **状态栏底部像素亮边恢复锐利**：底部缝带不再压进 dock 底边 1px（消除根层叠上下文缝带对底边高光的模糊摊散），并从 dock 玻璃外侧起画；dock 补回只画左/右/下三条外边缘的 rim，与输入卡亮边配方一致
+- **切换会话偶发主界面整体左移**：修复从「右侧栏展开的会话」切到「右侧栏收起的会话」时，dockkit 收起态面板对活动标签调用 `scrollIntoView` 将 `.frame` 横向滚动、带着左侧栏一起向左偏移的问题。通过将 `[data-dsh-frame]` 横向溢出改为 `overflow-x: clip`（保持原裁切与纵向行为不变，取消横向滚动容器身份），彻底阻断该类横向滚动；不影响右侧栏滑入滑出动画与内部标签滚动
 
 ### 升级
 
 ```
-dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.5
+dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.6
 ```
 
 ---
 
-## Aqua v2.4.5 — DSH 0.4.0 compatibility
+## Aqua v2.4.6 — DSH 0.4.0 dock alignment and session-switch shift fixes
 
-- Lifted the version ceiling: `package.json` `engines.dsh` relaxed from `>=0.2.1-0 <0.4.0-0` to `>=0.2.1-0`, and the six `@deepseek-ai/dsh-*` peerDependencies drop their `<0.4.0-0` upper bound as well
-- Confirmed loading on **DSH 0.4.0-rc.1** desktop; the 0.2.x / 0.3.x / 0.4.x lines are now all admitted (versions newer than the tested ones are untested — keep a profile backup before upgrading)
-- README compatibility notes and the `tests/package.test.ts` contract updated to match
+### Fixes
+
+- **Stats dock width matches the composer card**: DSH 0.4.0 resets `--dsh-chat-content-width` / `--dsh-composer-card-max-width` to `initial` on `.dock` and card control rows, breaking the dock's `max-width` and stretching it to the full input-bar width. The dock now consumes a plugin-owned `--dsh-aqua-composer-card-max-width` variable sharing the exact width axis of the composer card
+- **Crisp bottom pixel edge on the stats dock**: the bottom seam band no longer overlaps the dock's bottom 1px (where its backdrop blur smeared the highlight into a ~4px band), and now starts at the dock's outer bottom edge. Restored the dock's left/right/bottom rim (same recipe as the composer card) for matching edge thickness
+- **No more intermittent whole-window left shift when switching sessions**: switching from a session with the right sidebar open to one with it closed triggered dockkit's `scrollIntoView` on an off-canvas active tab chip, horizontally scrolling the `overflow: hidden` `.frame` and dragging the sidebar and centre column left. Setting `overflow-x: clip` on `[data-dsh-frame]` preserves the exact clipping box and vertical behaviour while removing `.frame`'s horizontal scroll-container capability; right-sidebar slide animations and inner tab-strip scrolling are unaffected
 
 ### Upgrade
 
 ```
-dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.5
+dsh plugin --profile desktop add @zhubai0528/dsh-client-ui-aqua-community-fix@2.4.6
 ```
