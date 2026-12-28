@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.5 (2026-12-28)
+
+- 适配 **DSH 0.4.0**：`package.json` 的 `engines.dsh` 上限取消（`>=0.2.1-0 <0.4.0-0` → `>=0.2.1-0`），6 个 `@deepseek-ai/dsh-*` peerDependencies 范围同步去掉 `<0.4.0-0` 上限；已在 DSH 0.4.0-rc.1 桌面端验证可正常加载
+- README 兼容性说明同步：支持版本线扩到 0.2.x / 0.3.x / 0.4.x，实测验证版本补 0.4.0-rc.1
+- 测试 `tests/package.test.ts` 更新为新范围契约（engines 为 `>=0.2.1-0`、peer 范围无上限）
+
 ## 2.4.4 (2026-12-21)
 
 - 修复**小鱼颜色**设置不生效：小鱼 svg 的 `color` 改为读取 `--dsh-aqua-critter-ink`（未设置时保留原默认蓝），`applyCritterConfig` 把选中的墨色写到该变量而不只是 ambient 的 `color`（原先被子元素自身的颜色声明覆盖）

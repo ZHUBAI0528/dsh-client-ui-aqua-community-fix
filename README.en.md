@@ -8,12 +8,12 @@ English | [中文](README.md)
 
 | Item | Value |
 |---|---|
-| **DSH desktop / web** | **the whole 0.2.x / 0.3.x line** |
-| Host client packages | `@deepseek-ai/dsh-client-*` **0.2.x / 0.3.x** |
-| Declared range | `package.json` → `engines.dsh: ">=0.2.1-0 <0.4.0-0"` |
-| Verified on | **0.2.1-rc.5** (0.2.x) and **0.3.0-rc.2** (0.3.x), desktop |
+| **DSH desktop / web** | **the whole 0.2.x / 0.3.x / 0.4.x line** |
+| Host client packages | `@deepseek-ai/dsh-client-*` **0.2.x / 0.3.x / 0.4.x** |
+| Declared range | `package.json` → `engines.dsh: ">=0.2.1-0"` |
+| Verified on | **0.2.1-rc.5** (0.2.x), **0.3.0-rc.2** (0.3.x) and **0.4.0-rc.1** (0.4.x, loads OK), desktop |
 
-The theme hooks it reads (page-head markup, composer/dock seams, slot names) are private client surfaces, so a DSH upgrade can break the look or the mount even though nothing changes here. Both the 0.2.x and 0.3.x lines are verified (0.3.0-rc.2 desktop confirmed working); anything at 0.4 or later should be treated as unsupported until re-checked — keep a profile backup.
+The theme hooks it reads (page-head markup, composer/dock seams, slot names) are private client surfaces, so a DSH upgrade can break the look or the mount even though nothing changes here. The 0.2.x and 0.3.x lines are verified, and 0.4.0-rc.1 desktop is confirmed to load; the upper bound is removed, so versions newer than the tested ones are untested — keep a profile backup before upgrading.
 
 ## Topics / community listing
 
@@ -30,8 +30,8 @@ Published under the `dsh-plugin` topic, so it shows up on the [dsh-plugin commun
 | Base of this fork | upstream **v1.3.0** sources |
 | Maintained by | **ZHUBAI0528** — [repository](https://github.com/ZHUBAI0528/dsh-client-ui-aqua-community-fix) |
 | This package | `@zhubai0528/dsh-client-ui-aqua-community-fix` |
-| Version | **2.4.4** |
-| **DSH support** | **>=0.2.1-0 <0.4.0-0** |
+| Version | **2.4.5** |
+| **DSH support** | **>=0.2.1-0** |
 | License | **AGPL-3.0** (inherited from upstream `LICENSE`; original copyright and licence notice retained verbatim) |
 
 Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web UI and desktop app. The header, composer and stats line, trajectory view, both sidebars and page cards become panes of frosted glass, while the main column can sit on the living fluid board or on your own wallpaper (image or video). Switch it off and the stock UI comes back exactly, with no source changes to DSH itself.
@@ -46,7 +46,7 @@ Aqua is a highly customizable glassmorphism theme for the DeepSeek Harness web U
 
 ## Differences from upstream v1.3.0
 
-| Item | Upstream v1.3.0 | This package v2.4.4 |
+| Item | Upstream v1.3.0 | This package v2.4.5 |
 |---|---|---|
 | Layout modes | **Mica + Compatibility**, switchable | **Mica only** — compatibility mode and its selector are removed (tokens and styles too) |
 | Edge blur bands | 5px gradient blur bands at the top/bottom (an upstream feature) | **Removed** — they read as an extra gradient wash over the page edges; readability is carried by the column veil instead (the 13px edge fade stays) |
@@ -114,7 +114,7 @@ Options:
 | Flag | Meaning |
 |---|---|
 | `-Profile desktop` | target profile (default `web`) |
-| `-Version v2.4.4` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
+| `-Version v2.4.5` | pin a version (default: npm's `latest`; the script reads the dist-tag and pins it, because pnpm's `minimumReleaseAge` otherwise resolves to an older release) |
 | `-DshHome <path>` | DSH home (default `%USERPROFILE%\.dsh`) |
 | `-Link` | **development only**, see below |
 

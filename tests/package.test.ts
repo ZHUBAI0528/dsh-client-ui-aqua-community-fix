@@ -21,15 +21,17 @@ const manifest = JSON.parse(read('package.json')) as {
 
 describe('package contract', () => {
   it('declares a DSH range that admits the hosts we have verified', () => {
-    // 0.2.x and 0.3.x are both verified (0.3.0-rc.2 desktop confirmed working).
-    expect(manifest.engines.dsh).toBe('>=0.2.1-0 <0.4.0-0')
+    // 0.2.x, 0.3.x and 0.4.x are verified (0.4.0-rc.1 desktop loads OK). The
+    // upper bound was lifted on 2026-12-28 so later hosts are not blocked.
+    expect(manifest.engines.dsh).toBe('>=0.2.1-0')
   })
 
   it('keeps the host peer ranges aligned with the engines range', () => {
     for (const [name, range] of Object.entries(manifest.peerDependencies)) {
       if (!name.startsWith('@deepseek-ai/')) continue
       if (name === '@deepseek-ai/cordis') continue
-      expect(range.endsWith('<0.4.0-0'), `${name} -> ${range}`).toBe(true)
+      expect(range.startsWith('>='), `${name} -> ${range}`).toBe(true)
+      expect(range.includes('<'), `${name} -> ${range}`).toBe(false)
     }
   })
 
