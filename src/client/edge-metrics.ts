@@ -234,14 +234,23 @@ function syncSeams(top: HTMLElement, foot: HTMLElement): void {
   if (dockRect === null || gap < 1 || dockRect.width < 1) {
     hideSeam(foot)
   } else {
-    /* `- 1` closes the sub-pixel joint at the dock's bottom edge. Safe for the
-       arc: the band carries no fill (see aqua.css), so it cannot tint the
-       glass, and the dock paints above it (z 8) — the 1px only hides a hairline
-       of sharp text that would otherwise show exactly on the tangent. */
+    /* Flush with the dock's bottom edge — NEVER one pixel into it.
+
+       This band is `position: fixed; z-index: 7`, so it lives in the root
+       stacking context, while the composer sits inside the center column
+       (`position: relative; z-index: 0`, see aqua.css) — whatever z-index the
+       composer seat carries (host: z 9), it is trapped under the column's
+       context and the band paints ABOVE it. An earlier `top: bottom - 1`
+       ("close the sub-pixel joint") therefore put the dock's bottom 1px border
+       inside the band's backdrop: the backdrop blur spread that hairline
+       downward into a 4px soft band while the 30px-masked ends stayed crisp —
+       the bright edge broke off at the bottom exactly where the arc met the
+       straight run. The band now starts at the glass's outer edge, so the
+       border stays outside its backdrop and renders crisp like the sides. */
     setGeometry(
       foot,
       `left:${dockRect.left}px;right:auto;width:${dockRect.width}px;`
-        + `top:${dockRect.bottom - 1}px;height:${gap + 1}px;`,
+        + `top:${dockRect.bottom}px;height:${gap}px;`,
     )
   }
 }

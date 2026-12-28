@@ -104,6 +104,19 @@
 
 [data-dsh-aqua] [data-dsh-frame] {
   background: transparent;
+  /* Host `.frame` uses `overflow: hidden` to clip columns, which also makes it a
+     programmatic horizontal scroll container. On a session switch landing on a
+     session with a closed right sidebar, that session's dock panes are still
+     mounted and translated off-screen to the right (`translateX(panelWidth)`);
+     dockkit's `useActiveChipInView` calls `chip.scrollIntoView({inline:'nearest'})`
+     on the active chip, which skips the panel's `overflow: clip` and scrolls
+     `.frame` sideways (live probe: `.frame.scrollLeft` jumped to 161 with
+     `scrollWidth` = clientWidth + 323 = panel width), dragging the left sidebar
+     and centre column off the left edge until a visible header button is clicked.
+     `overflow-x: clip` keeps the exact same clipping rectangle (and vertical
+     `overflow-y: hidden`) without making `.frame` a horizontal scroll container,
+     so no focus / caret reveal / `scrollIntoView` can move it horizontally. */
+  overflow-x: clip;
 }
 
 [data-dsh-aqua] [data-phase],
@@ -238,6 +251,18 @@ html[data-dsh-aqua] [data-conversation-content][data-conversation-region='chat']
   --dsh-chat-content-width-resolved: max(0px, calc(var(--dsh-conversation-column-width) - 160px));
   --dsh-chat-content-width: var(--dsh-chat-content-width-resolved);
   --dsh-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
+  /* Plugin-owned copy of the same axis. DSH 0.4.0 resets the two host names
+     to `initial` on `.dock` (and on the card's control rows): a `var()` on
+     the dock then fails at computed-value time and `max-width` falls back to
+     `none`, so the stats dock stretched to the whole input bar and no longer
+     matched the composer card. The host never touches this name. */
+  --dsh-aqua-composer-card-max-width: calc(var(--dsh-chat-content-width) + 32px);
+}
+
+html[data-dsh-aqua] [data-conversation-content][data-conversation-region='chat'][data-conversation-variant='embedded'] {
+  /* Embedded variant keeps the host cap (the rule above is main-only); alias
+     it under our own name so the dock's max-width survives the 0.4.0 reset. */
+  --dsh-aqua-composer-card-max-width: var(--dsh-composer-card-max-width);
 }
 
 /* ---------- Menu pages: the surface tokens, rewritten once ----------
@@ -937,7 +962,9 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   bottom: 3px;
   left: var(--dsh-composer-side-clearance, 16px);
   right: var(--dsh-composer-side-clearance, 16px);
-  max-width: var(--dsh-composer-card-max-width);
+  /* Fallback chain: plugin alias first (survives the 0.4.0 .dock reset), then
+     the host cap for hosts that never publish our alias. */
+  max-width: var(--dsh-aqua-composer-card-max-width, var(--dsh-composer-card-max-width, none));
   margin-inline: auto;
   z-index: -1;
   /* Every corner of the fused piece is 24px now (card top + dock bottom), so
@@ -967,7 +994,11 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
      corner per side. Riding the card's own variables keeps the two edges
      together in every variant the host ships. */
   width: 100%;
-  max-width: var(--dsh-composer-card-max-width);
+  /* Plugin alias first (our own name; DSH 0.4.0 resets the host
+     --dsh-composer-card-max-width to `initial` on .dock, which made this
+     declaration invalid and let the dock stretch to the whole input bar),
+     then the host cap, then none as a last resort. */
+  max-width: var(--dsh-aqua-composer-card-max-width, var(--dsh-composer-card-max-width, none));
   margin: 0 auto;
   padding: 4px 16px 6px;
 }
@@ -989,18 +1020,24 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
      row: well inside, so this renders as a true 24px. */
   border-radius: 0 0 24px 24px;
   background: var(--dsh-aqua-glass-card-light);
-  /* Neither a drop shadow nor a white rim.
+  /* No drop shadow (the whole piece carries it — see the
+     [data-dsh-inputbar]::after rule above), but the RIM is back.
 
-     - No drop shadow: this row is the LOWER HALF of one pane, so a shadow here
-       could only ever outline that half; the whole piece carries it instead
-       (see the [data-dsh-inputbar]::after rule above).
-     - No rim: the 1px inner highlight is what reads as glass thickness on a
-       100px card, but this box is only ~31px tall, so the same highlight turns
-       into a bright line drawn around a small box — and it is brightest exactly
-       where the bottom corner curves away, so it was the last thing left
-       catching the eye at that corner. The host's own hairline border still
-       defines the edge, in both schemes. */
-  box-shadow: none;
+     This row is the lower half of ONE pane, so its left / right / bottom edges
+     are the pane's outer edges and must read exactly like the input card's:
+     the same `0 0 0 1px` ring, catch light on the lit corner, shade on the
+     shaded corner and the bottom refraction spill — with the TOP-edge-only
+     terms dropped, because the top edge is the fused seam the card already
+     lights with its own bottom rim hairline. Painting the full ring used to
+     show up as a bright line around the small box; painting only the outer
+     edges restores the card's edge weight instead. */
+  box-shadow:
+    inset 1px 0 0 var(--dsh-aqua-edge),
+    inset -1px 0 0 var(--dsh-aqua-edge),
+    inset 0 -1px 0 var(--dsh-aqua-edge),
+    inset 1px 0 0 rgba(255, 255, 255, 0.32),
+    inset -1px -1px 0 rgba(19, 45, 83, 0.10),
+    inset 0 -2px 6px -3px rgba(19, 45, 83, 0.16);
   backdrop-filter: blur(var(--dsh-aqua-blur, 14px));
 }
 
@@ -1008,8 +1045,14 @@ html[data-dsh-float][data-dsh-aqua-wallpaper][data-dsh-aqua-media='video'] body[
   border-color: rgba(148, 180, 220, 0.32);
   border-top-color: rgba(148, 180, 220, 0.16);
   background: var(--dsh-aqua-glass-card-dark);
-  /* Same reasoning as the light scheme above: no rim on this small box. */
-  box-shadow: none;
+  /* Same outer-edges-only rim as the light scheme above. */
+  box-shadow:
+    inset 1px 0 0 var(--dsh-aqua-edge),
+    inset -1px 0 0 var(--dsh-aqua-edge),
+    inset 0 -1px 0 var(--dsh-aqua-edge),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset -1px -1px 0 rgba(0, 8, 18, 0.38),
+    inset 0 -2px 6px -3px rgba(0, 6, 14, 0.42);
 }
 
 [data-dsh-float] [data-dsh-stats] {
