@@ -113,10 +113,13 @@
      `.frame` sideways (live probe: `.frame.scrollLeft` jumped to 161 with
      `scrollWidth` = clientWidth + 323 = panel width), dragging the left sidebar
      and centre column off the left edge until a visible header button is clicked.
-     `overflow-x: clip` keeps the exact same clipping rectangle (and vertical
-     `overflow-y: hidden`) without making `.frame` a horizontal scroll container,
-     so no focus / caret reveal / `scrollIntoView` can move it horizontally. */
-  overflow-x: clip;
+     Use two-axis `overflow: clip` (both axes): Chromium 152 bundled with DSH 0.4.0
+     still applies the legacy cross-axis rule that computes single-axis `clip`
+     paired with `hidden` back to `hidden` (live computed value verified via probe).
+     Two-axis `clip` clips identically without making `.frame` a scroll container
+     on either axis, so no focus / caret reveal / `scrollIntoView` can move it
+     horizontally. */
+  overflow: clip;
 }
 
 [data-dsh-aqua] [data-phase],
