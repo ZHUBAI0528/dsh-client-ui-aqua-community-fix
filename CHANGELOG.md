@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.7 (2026-12-29)
+
+- 修复 **2.4.6 的会话切换左移修复在 DSH 桌面端未真正生效**（热修）：DSH 0.4.0 内置 Chromium 152 仍执行旧版 CSS Overflow 跨轴计算规则，一轴 `clip`、另一轴 `hidden` 时 `clip` 在计算值阶段降级为 `hidden`，导致 2.4.6 的 `overflow-x: clip` 规则虽在层叠中胜出、`.frame` 计算值仍是 `overflow-x: hidden`（可横向滚动），切换会话仍左移。现改为 `[data-dsh-aqua] [data-dsh-frame] { overflow: clip }`（两轴同时 `clip`），避免跨轴降级；真机实测计算值 `overflowX/overflowY` 均为 `clip`，左移问题根除，裁切视觉与纵向行为不变
+
 ## 2.4.6 (2026-12-28)
 
 - 修复 **DSH 0.4.0 底部状态栏宽度不匹配输入框**：宿主 `InputBar.module.css` 在 `.dock` 与卡片控件行把 `--dsh-chat-content-width` / `--dsh-composer-card-max-width` 重置为 `initial`，导致 dock 的 `max-width` 失效被拉满到整行。改用插件自有宽度别名 `--dsh-aqua-composer-card-max-width`（卡片与状态栏共用同一计算值），宽度与输入卡精确对齐
